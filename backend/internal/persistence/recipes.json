@@ -1,0 +1,297 @@
+{
+  "bonedagger": {
+    "craft": {
+      "wood": 8,
+      "ore": 1,
+      "trophy": "skull",
+      "trophyCount": 2
+    },
+    "damageMin": 2,
+    "damageMax": 4,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  },
+  "impclaw": {
+    "craft": {
+      "wood": 10,
+      "trophy": "imp_claw",
+      "trophyCount": 3
+    },
+    "damageMin": 3,
+    "damageMax": 5,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  },
+  "horncleaver": {
+    "craft": {
+      "wood": 12,
+      "ore": 2,
+      "trophy": "chort_horn",
+      "trophyCount": 2
+    },
+    "damageMin": 4,
+    "damageMax": 7,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  },
+  "ogrefang": {
+    "craft": {
+      "wood": 14,
+      "ore": 3,
+      "trophy": "ogre_fang",
+      "trophyCount": 2
+    },
+    "damageMin": 8,
+    "damageMax": 12,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  },
+  "maskedblade": {
+    "craft": {
+      "wood": 12,
+      "ore": 2,
+      "trophy": "orc_mask",
+      "trophyCount": 1
+    },
+    "damageMin": 4,
+    "damageMax": 6,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  },
+  "scalesickle": {
+    "craft": {
+      "wood": 10,
+      "ore": 1,
+      "trophy": "lizard_scale",
+      "trophyCount": 3
+    },
+    "damageMin": 3,
+    "damageMax": 5,
+    "suffixes": [
+      "poison",
+      "shock"
+    ]
+  },
+  "mudmace": {
+    "craft": {
+      "wood": 16,
+      "ore": 2,
+      "trophy": "mud",
+      "trophyCount": 4
+    },
+    "damageMin": 5,
+    "damageMax": 8,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  },
+  "icehammer": {
+    "craft": {
+      "wood": 16,
+      "ore": 3,
+      "trophy": "ice_heart",
+      "trophyCount": 2
+    },
+    "damageMin": 6,
+    "damageMax": 9,
+    "suffixes": [
+      "shock",
+      "bleed"
+    ]
+  },
+  "spear": {
+    "craft": {
+      "wood": 18,
+      "ore": 2
+    },
+    "damageMin": 4,
+    "damageMax": 7,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  },
+  "funeralscythe": {
+    "craft": {
+      "wood": 20,
+      "ore": 2,
+      "trophy": "necro_ash",
+      "trophyCount": 2
+    },
+    "damageMin": 4,
+    "damageMax": 6,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  },
+  "crossbow": {
+    "craft": {
+      "wood": 16,
+      "ore": 3
+    },
+    "damageMin": 8,
+    "damageMax": 12,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  },
+  "sling": {
+    "craft": {
+      "wood": 6,
+      "clump": 4
+    },
+    "damageMin": 2,
+    "damageMax": 3,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  },
+  "throwingknife": {
+    "craft": {
+      "wood": 8,
+      "ore": 2,
+      "trophy": "imp_claw",
+      "trophyCount": 2
+    },
+    "damageMin": 2,
+    "damageMax": 4,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  },
+  "blowgun": {
+    "craft": {
+      "wood": 10,
+      "clump": 3,
+      "trophy": "lizard_scale",
+      "trophyCount": 2
+    },
+    "damageMin": 1,
+    "damageMax": 2,
+    "suffixes": [
+      "poison",
+      "shock"
+    ]
+  },
+  "icestaff": {
+    "craft": {
+      "wood": 18,
+      "ear": 3,
+      "trophy": "ice_heart",
+      "trophyCount": 2
+    },
+    "damageMin": 2,
+    "damageMax": 4,
+    "suffixes": [
+      "shock",
+      "bleed"
+    ]
+  },
+  "wogolstaff": {
+    "craft": {
+      "wood": 18,
+      "trophy": "wogol_eye",
+      "trophyCount": 2
+    },
+    "damageMin": 3,
+    "damageMax": 5,
+    "suffixes": [
+      "shock"
+    ]
+  },
+  "ashstaff": {
+    "craft": {
+      "wood": 15,
+      "trophy": "necro_ash",
+      "trophyCount": 3
+    },
+    "damageMin": 3,
+    "damageMax": 5,
+    "suffixes": [
+      "burn",
+      "bleed"
+    ]
+  },
+  "mudstaff": {
+    "craft": {
+      "wood": 15,
+      "clump": 4,
+      "trophy": "mud",
+      "trophyCount": 5
+    },
+    "damageMin": 1,
+    "damageMax": 1,
+    "suffixes": [
+      "poison",
+      "shock"
+    ]
+  },
+  "bonestaff": {
+    "craft": {
+      "wood": 16,
+      "trophy": "skull",
+      "trophyCount": 4
+    },
+    "damageMin": 4,
+    "damageMax": 6,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  },
+  "summonhorn": {
+    "craft": {
+      "wood": 12,
+      "ear": 2,
+      "trophy": "chort_horn",
+      "trophyCount": 3
+    },
+    "damageMin": 3,
+    "damageMax": 5,
+    "suffixes": [
+      "burn",
+      "poison",
+      "bleed",
+      "shock"
+    ]
+  }
+}

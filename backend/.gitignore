@@ -1,0 +1,6 @@
+*.sqlite*
+*.exe
+/broarena
+/smoke
+/release.tgz
+/v3.tgz

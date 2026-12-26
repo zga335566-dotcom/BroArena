@@ -1,0 +1,40 @@
+{
+  "default": "first-hall",
+  "maps": [
+    {
+      "id": "first-hall",
+      "name": "Первый зал",
+      "file": "first-hall.json"
+    },
+    {
+      "id": "guard-room",
+      "name": "Караульная",
+      "file": "guard-room.json"
+    },
+    {
+      "id": "training-arena",
+      "name": "Учебная арена",
+      "file": "training-arena.json"
+    },
+    {
+      "id": "common-hall",
+      "name": "Общий зал",
+      "file": "common-hall.json"
+    },
+    {
+      "id": "dense-forest",
+      "name": "Густой лес",
+      "file": "dense-forest.json"
+    },
+    {
+      "id": "wave-arena",
+      "name": "Арена",
+      "file": "wave-arena.json"
+    },
+    {
+      "id": "test-arena",
+      "name": "Тестовая арена",
+      "file": "test-arena.json"
+    }
+  ]
+}

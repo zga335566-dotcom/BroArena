@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Первый зал</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="game"></div>
+
+      <div id="auth" class="overlay">
+        <p class="eyebrow">Первый зал</p>
+        <h1>Вход</h1>
+        <form id="auth-form" class="auth-form">
+          <label>Логин <input id="auth-login" name="login" autocomplete="username" maxlength="24" required /></label>
+          <label>Пароль <input id="auth-password" name="password" type="password" autocomplete="current-password" maxlength="72" required /></label>
+          <p id="auth-error" class="auth-error hidden"></p>
+          <div class="auth-actions">
+            <button type="submit">Войти</button>
+            <button type="button" id="auth-register">Создать аккаунт</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="nick" class="overlay hidden">
+        <p class="eyebrow">Первый зал</p>
+        <h1>Создание ника</h1>
+        <p class="auth-note">Ник не совпадает с логином и должен быть свободен.</p>
+        <form id="nick-form" class="auth-form">
+          <label>Ник <input id="nick-input" name="nick" autocomplete="nickname" maxlength="16" required /></label>
+          <p id="nick-error" class="auth-error hidden"></p>
+          <div class="auth-actions">
+            <button type="submit">Сохранить ник</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="loading" class="overlay hidden">
+        <p class="eyebrow">Первый зал</p>
+        <h1>Собираем тестовую локацию</h1>
+        <div class="bar"><span id="loading-fill"></span></div>
+        <p id="loading-label">Загрузка спрайтов…</p>
+      </div>
+
+      <div id="error" class="overlay hidden">
+        <p class="eyebrow">Не удалось запустить</p>
+        <h1>Локация не открылась</h1>
+        <p id="error-text">Обновите страницу. Если ошибка повторится, проверьте, что браузер умеет WebGL.</p>
+      </div>
+
+      <div id="zone-label" class="zone-label hidden"></div>
+
+      <header id="hud" class="hud hidden">
+        <div class="menu-wrap">
+          <button type="button" id="menu-btn">Меню</button>
+          <div id="menu-panel" class="menu-panel hidden">
+            <button type="button" id="logout-btn">Выйти из аккаунта</button>
+          </div>
+        </div>
+        <div class="hud-right">
+          <div class="weapon-readout">
+            <span>Оружие</span>
+            <strong id="weapon-name">Меч</strong>
+            <span id="weapon-stats">Урон 3 · КД 2 с</span>
+            <span id="weapon-cooldown">Готово</span>
+          </div>
+          <div id="boots-ability" class="boots-ability hidden">
+            <span>Ускорение 1</span>
+            <strong id="boots-ability-status">Shift</strong>
+          </div>
+          <button type="button" id="minimap" class="minimap" aria-label="Открыть карту локации">
+            <canvas id="minimap-canvas" width="156" height="112"></canvas>
+            <span>M</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="vitals" class="vitals hidden">
+        <div class="level-readout">Уровень <b id="player-level">1</b></div>
+        <div class="status-bar hp-bar" aria-label="Здоровье">
+          <span id="hp-fill"></span>
+          <b id="player-hp">100 / 100</b>
+        </div>
+        <div class="status-bar xp-bar" aria-label="Опыт">
+          <span id="xp-fill"></span>
+          <b id="player-xp">0 / 25</b>
+        </div>
+      </div>
+
+      <div id="outcome" class="outcome hidden"></div>
+
+      <div id="death" class="overlay hidden">
+        <p class="eyebrow">Первый зал</p>
+        <h1>Персонаж погиб</h1>
+        <div class="auth-actions death-actions">
+          <button type="button" id="new-character-btn">Создать нового</button>
+          <button type="button" id="cemetery-btn" disabled>Посетить кладбище</button>
+        </div>
+      </div>
+
+      <div id="touch" class="touch hidden">
+        <div id="stick" class="stick" aria-label="Джойстик движения">
+          <span id="stick-knob"></span>
+        </div>
+        <div class="touch-actions">
+          <button type="button" id="attack-btn" class="attack">Удар</button>
+          <button type="button" id="boots-btn" class="hidden">Ускорение</button>
+          <button type="button" id="map-btn">Карта</button>
+          <button type="button" id="inventory-btn">Инвентарь</button>
+        </div>
+      </div>
+
+      <aside id="skill-tree" class="skill-tree" aria-label="Древо навыков">
+        <header>
+          <p class="eyebrow">Навыки</p>
+          <strong>Древо навыков</strong>
+          <span id="skill-points">Очки: 0</span>
+          <span id="skill-status" role="status"></span>
+        </header>
+        <div id="skill-board" class="skill-board"></div>
+      </aside>
+
+      <aside id="quest-tracker" class="quest-tracker hidden" aria-label="Журнал заданий">
+        <p class="eyebrow">Журнал заданий</p>
+        <strong id="quest-tracker-title">Сгустки для тёти</strong>
+        <p id="quest-tracker-text"></p>
+        <span id="quest-tracker-progress"></span>
+        <small>J — открыть журнал</small>
+      </aside>
+
+      <div id="quest-journal" class="quest-journal hidden">
+        <div class="quest-journal-panel">
+          <header>
+            <div>
+              <p class="eyebrow">Журнал</p>
+              <strong>Журнал заданий</strong>
+            </div>
+            <button type="button" id="quest-journal-close">Закрыть</button>
+          </header>
+          <div id="quest-journal-list"></div>
+          <p class="quest-journal-hint">J или Esc — закрыть</p>
+        </div>
+      </div>
+
+      <aside id="inventory" class="inventory" aria-label="Инвентарь">
+        <header>
+          <p class="eyebrow">Сумка</p>
+          <strong>Инвентарь</strong>
+        </header>
+        <div id="equip-slots" class="equip-slots"></div>
+        <div id="ring-slots" class="ring-slots"></div>
+        <div id="inv-board" class="inv-board"></div>
+      </aside>
+
+      <div id="item-tooltip" class="item-tooltip hidden" role="tooltip"></div>
+
+      <aside id="stash-inventory" class="grave-inventory stash-inventory" aria-label="Хранилище">
+        <header>
+          <div>
+            <p class="eyebrow">Личное хранилище</p>
+            <strong>Сундук</strong>
+          </div>
+          <button type="button" id="stash-close">Закрыть</button>
+        </header>
+        <p class="stash-note">Вещи здесь сохраняются после гибели. Чужое хранилище открыть нельзя.</p>
+        <div id="stash-items" class="stash-board"></div>
+      </aside>
+
+      <aside id="grave-inventory" class="grave-inventory" aria-label="Могила">
+        <header>
+          <div>
+            <p class="eyebrow">Могила</p>
+            <strong id="grave-title">Могила</strong>
+          </div>
+          <button type="button" id="grave-close">Закрыть</button>
+        </header>
+        <div id="grave-items" class="grave-board"></div>
+      </aside>
+
+      <div id="anvil" class="anvil hidden" role="dialog" aria-label="Наковальня">
+        <header>
+          <div>
+            <p class="eyebrow">Кузница</p>
+            <strong>Наковальня</strong>
+          </div>
+          <button type="button" id="anvil-close">Закрыть</button>
+        </header>
+        <div class="anvil-recipes">
+          <button type="button" data-anvil-recipe="longsword" class="active">Длинный меч</button>
+          <button type="button" data-anvil-recipe="firestaff">Огненная палка</button>
+          <button type="button" data-anvil-recipe="poisonstaff">Ядовитая палка</button>
+        </div>
+        <p id="anvil-hint">Положи 15 древесины и 2 металлические руды, затем выкуй длинный меч.</p>
+        <div class="anvil-slots">
+          <button type="button" class="anvil-slot" id="anvil-wood" data-anvil-slot="wood"><span>Древесина</span></button>
+          <button type="button" class="anvil-slot" id="anvil-ore" data-anvil-slot="ore"><span>Руда</span></button>
+          <button type="button" class="anvil-slot hidden" id="anvil-ear" data-anvil-slot="ear"><span>Уши огра</span></button>
+          <button type="button" class="anvil-slot hidden" id="anvil-clump" data-anvil-slot="clump"><span>Сгустки</span></button>
+          <button type="button" class="anvil-slot hidden" id="anvil-trophy" data-anvil-slot="trophy"><span>Трофей</span></button>
+        </div>
+        <button type="button" id="anvil-craft">Выковать длинный меч</button>
+      </div>
+
+      <div id="alchemy" class="alchemy hidden" role="dialog" aria-label="Алхимия">
+        <header>
+          <div>
+            <p class="eyebrow">Затупкович</p>
+            <strong>Алхимия</strong>
+          </div>
+          <button type="button" id="alchemy-close">Закрыть</button>
+        </header>
+        <p>Положи три уха огра в ячейки и свари зелье.</p>
+        <div id="alchemy-slots" class="alchemy-slots"></div>
+        <button type="button" id="alchemy-brew">Сварить</button>
+      </div>
+
+      <div id="npc-dialogue" class="npc-dialogue hidden" role="dialog" aria-live="polite">
+        <button type="button" id="npc-dialogue-close" class="npc-dialogue-close" aria-label="Закрыть">×</button>
+        <p class="eyebrow" id="npc-dialogue-name">Житель</p>
+        <p id="npc-dialogue-text"></p>
+        <div id="npc-dialogue-actions" class="npc-dialogue-actions"></div>
+      </div>
+
+      <div id="world-map" class="world-map hidden">
+        <div class="world-map-panel">
+          <header>
+            <div>
+              <p class="eyebrow">Карта</p>
+              <strong id="world-map-title">Локация</strong>
+            </div>
+            <button type="button" id="world-map-close">Закрыть</button>
+          </header>
+          <canvas id="world-map-canvas" width="640" height="400"></canvas>
+          <p class="world-map-hint">M или Esc — закрыть</p>
+        </div>
+      </div>
+
+      <div id="portal-menu" class="portal-menu hidden">
+        <p class="eyebrow">Портал</p>
+        <strong>Куда отправиться</strong>
+        <button type="button" id="portal-choice">Деревня</button>
+        <button type="button" id="portal-choice-2" class="hidden">Тестовая арена</button>
+        <button type="button" id="portal-raid" class="hidden">Громоклык · групповой бой</button>
+        <button type="button" id="portal-close">Закрыть</button>
+      </div>
+
+      <div id="test-arena-menu" class="portal-menu hidden">
+        <p class="eyebrow">Тестовая арена</p>
+        <strong>Снаряжение и противники</strong>
+        <label><input type="checkbox" data-gear="sword" checked /> Меч</label>
+        <label><input type="checkbox" data-gear="longsword" checked /> Длинный меч</label>
+        <label><input type="checkbox" data-gear="axe" /> Топор</label>
+        <label><input type="checkbox" data-gear="bow" /> Лук</label>
+        <label><input type="checkbox" data-gear="pickaxe" /> Кирка</label>
+        <label><input type="checkbox" data-gear="firestaff" /> Огненная палка</label>
+        <label><input type="checkbox" data-gear="poisonstaff" /> Ядовитая палка</label>
+        <label><input type="checkbox" data-gear="bonedagger" /> Костяной кинжал</label>
+        <label><input type="checkbox" data-gear="impclaw" /> Коготь беса</label>
+        <label><input type="checkbox" data-gear="horncleaver" /> Рогатый тесак</label>
+        <label><input type="checkbox" data-gear="ogrefang" /> Клык огра</label>
+        <label><input type="checkbox" data-gear="maskedblade" /> Маскарадный клинок</label>
+        <label><input type="checkbox" data-gear="scalesickle" /> Чешуйчатый серп</label>
+        <label><input type="checkbox" data-gear="mudmace" /> Болотная булава</label>
+        <label><input type="checkbox" data-gear="icehammer" /> Ледяной молот</label>
+        <label><input type="checkbox" data-gear="spear" /> Копьё следопыта</label>
+        <label><input type="checkbox" data-gear="funeralscythe" /> Погребальная коса</label>
+        <label><input type="checkbox" data-gear="crossbow" /> Охотничий арбалет</label>
+        <label><input type="checkbox" data-gear="sling" /> Праща</label>
+        <label><input type="checkbox" data-gear="throwingknife" /> Метательные ножи</label>
+        <label><input type="checkbox" data-gear="blowgun" /> Духовая трубка</label>
+        <label><input type="checkbox" data-gear="icestaff" /> Ледяной посох</label>
+        <label><input type="checkbox" data-gear="wogolstaff" /> Посох вугола</label>
+        <label><input type="checkbox" data-gear="ashstaff" /> Посох праха</label>
+        <label><input type="checkbox" data-gear="mudstaff" /> Грязевой посох</label>
+        <label><input type="checkbox" data-gear="bonestaff" /> Костяной посох</label>
+        <label><input type="checkbox" data-gear="summonhorn" /> Рог призыва</label>
+        <label><input type="checkbox" data-gear="armor" /> Броня</label>
+        <label><input type="checkbox" data-gear="boots" /> Ботинки</label>
+        <label><input type="checkbox" data-gear="ring" /> Кольцо лучника</label>
+        <label>Слизни <input type="number" data-mob="slime" min="0" max="30" value="0" /></label>
+        <label>Гоблины <input type="number" data-mob="goblin" min="0" max="30" value="0" /></label>
+        <label>Орки-воины <input type="number" data-mob="orc_warrior" min="0" max="30" value="0" /></label>
+        <label>Орки-шаманы <input type="number" data-mob="orc_shaman" min="0" max="30" value="0" /></label>
+        <label>Скелеты <input type="number" data-mob="skelet" min="0" max="30" value="0" /></label>
+        <label>Бесы <input type="number" data-mob="imp" min="0" max="30" value="0" /></label>
+        <label>Черти <input type="number" data-mob="chort" min="0" max="30" value="0" /></label>
+        <label>Огры <input type="number" data-mob="ogre" min="0" max="30" value="0" /></label>
+        <label>Вуголы <input type="number" data-mob="wogol" min="0" max="30" value="0" /></label>
+        <label>Орки в маске <input type="number" data-mob="masked_orc" min="0" max="30" value="0" /></label>
+        <label>Грязевики <input type="number" data-mob="muddy" min="0" max="30" value="0" /></label>
+        <label>Ледяные зомби <input type="number" data-mob="ice_zombie" min="0" max="30" value="0" /></label>
+        <label>Некроманты <input type="number" data-mob="necromancer" min="0" max="30" value="0" /></label>
+        <label>Ящеры <input type="number" data-mob="lizard" min="0" max="30" value="0" /></label>
+        <button type="button" id="test-arena-apply">Применить</button>
+        <button type="button" id="test-arena-close">Закрыть</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,3 @@
+CREATE TABLE zone_state(key TEXT PRIMARY KEY, state BLOB NOT NULL);
+ALTER TABLE items ADD COLUMN quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity BETWEEN 1 AND 99);
+CREATE TABLE grants(character INTEGER NOT NULL REFERENCES characters(id), source TEXT NOT NULL, PRIMARY KEY(character,source));

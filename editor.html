@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Редактор локаций</title>
+  </head>
+  <body class="editor-body">
+    <div id="editor">
+      <header class="editor-top">
+        <div>
+          <p class="eyebrow">Вне игры</p>
+          <h1>Редактор локаций</h1>
+        </div>
+        <div class="editor-actions">
+          <button type="button" id="undo-btn">Отменить</button>
+          <button type="button" id="save-btn">Сохранить</button>
+          <button type="button" id="download-btn">Скачать JSON</button>
+          <a id="play-link" href="/">Играть эту локацию</a>
+          <a href="/">К игре</a>
+        </div>
+      </header>
+
+      <aside class="editor-side">
+        <section>
+          <div class="side-head">
+            <h2>Локации</h2>
+            <button type="button" id="new-map-btn">Новая</button>
+          </div>
+          <ul id="map-list" class="map-list"></ul>
+        </section>
+
+        <section>
+          <h2>Карта</h2>
+          <label>Название <input id="map-name" type="text" maxlength="40" /></label>
+          <div class="size-row">
+            <label>Ширина <input id="map-width" type="number" min="8" max="48" /></label>
+            <label>Высота <input id="map-height" type="number" min="8" max="48" /></label>
+          </div>
+          <button type="button" id="resize-btn">Изменить размер</button>
+          <button type="button" id="reset-btn">Вернуть файл карты</button>
+          <button type="button" id="delete-map-btn" class="danger">Удалить локацию</button>
+        </section>
+      </aside>
+
+      <main class="editor-stage">
+        <div class="tool-row" id="tool-row">
+          <button type="button" data-tool="wall">Стена</button>
+          <button type="button" data-tool="floor">Пол</button>
+          <button type="button" data-tool="place" class="active">Предмет</button>
+          <button type="button" data-tool="select">Выбор</button>
+          <button type="button" data-tool="erase">Ластик</button>
+          <label class="check"><input id="collision-toggle" type="checkbox" checked /> Коллизии</label>
+        </div>
+        <canvas id="map-canvas"></canvas>
+        <p id="status-line" class="status-line">Загрузка редактора…</p>
+      </main>
+
+      <aside class="editor-palette">
+        <h2>Предметы</h2>
+        <div id="palette"></div>
+        <p class="hint">ЛКМ ставит или рисует. ПКМ стирает. Колесо меняет масштаб, средняя кнопка двигает вид. Гоблина можно ставить несколько раз: каждый маркер станет отдельным монстром. У колонны красным отмечена только нижняя клетка: за колонной можно стоять.</p>
+      </aside>
+    </div>
+    <script type="module" src="/src/editor/main.ts"></script>
+  </body>
+</html>

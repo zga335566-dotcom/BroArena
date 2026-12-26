@@ -1,0 +1,220 @@
+.editor-body {
+  overflow: hidden;
+}
+
+#editor {
+  display: grid;
+  grid-template-columns: 240px 1fr 220px;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+  background:
+    radial-gradient(circle at top, #2a1d14 0%, transparent 36%),
+    var(--bg);
+}
+
+.editor-top,
+.editor-side,
+.editor-palette,
+.editor-stage {
+  min-width: 0;
+}
+
+.editor-top {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(20, 15, 12, 0.92);
+}
+
+.editor-top h1,
+.editor-side h2,
+.editor-palette h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.editor-actions,
+.tool-row,
+.side-head,
+.size-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.editor-actions a,
+.editor-actions button,
+.editor-side button,
+.tool-row button,
+.palette-item {
+  color: var(--text);
+  font: inherit;
+  background: #241910;
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.editor-actions a:hover,
+.editor-actions button:hover,
+.editor-side button:hover,
+.tool-row button:hover,
+.palette-item:hover,
+.tool-row button.active,
+.palette-item.active,
+.map-list button.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.editor-side,
+.editor-palette {
+  padding: 14px;
+  overflow: auto;
+  background: rgba(22, 16, 12, 0.94);
+}
+
+.editor-side {
+  border-right: 1px solid var(--line);
+}
+
+.editor-palette {
+  border-left: 1px solid var(--line);
+}
+
+.editor-side section + section {
+  margin-top: 18px;
+}
+
+.editor-side label,
+.editor-palette .hint,
+.status-line {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.editor-side input[type="text"],
+.editor-side input[type="number"] {
+  width: 100%;
+  margin: 4px 0 10px;
+  padding: 7px 8px;
+  color: var(--text);
+  background: #140f0c;
+  border: 1px solid var(--line);
+  font: inherit;
+}
+
+.editor-side button {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.side-head {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.side-head button {
+  width: auto;
+  margin: 0;
+}
+
+.map-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.map-list button {
+  width: 100%;
+  text-align: left;
+}
+
+.danger {
+  border-color: var(--danger) !important;
+  color: #f0c2b8 !important;
+}
+
+.editor-stage {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 0;
+}
+
+.tool-row {
+  padding: 10px 12px;
+  border-bottom: 1px solid #3a2a1d;
+}
+
+.check {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#map-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  background: #0d0a08;
+  image-rendering: pixelated;
+}
+
+.status-line {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid #3a2a1d;
+}
+
+.palette-group {
+  margin: 12px 0 6px;
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.palette-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+  text-align: left;
+}
+
+.palette-item img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+@media (max-width: 980px) {
+  #editor {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr auto;
+    overflow: auto;
+  }
+
+  .editor-body {
+    overflow: auto;
+  }
+
+  .editor-stage {
+    min-height: 60vh;
+  }
+}

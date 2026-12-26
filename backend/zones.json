@@ -1,0 +1,10 @@
+{
+  "first-hall": "solo",
+  "training-arena": "solo",
+  "guard-room": "solo",
+  "wave-arena": "solo",
+  "test-arena": "solo",
+  "common-hall": "open",
+  "dense-forest": "open",
+  "thunderfang": "open"
+}

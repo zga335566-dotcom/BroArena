@@ -1,0 +1,21 @@
+[Unit]
+Description=BROARENA Go
+After=network.target
+
+[Service]
+Type=simple
+User=broarena
+Group=broarena
+WorkingDirectory=/opt/broarena-go
+ExecStart=/opt/broarena-go/broarena -addr 127.0.0.1:8092 -origin https://broarena.example.com -root dist -maps dist/maps -zones zones.json -db broarena.sqlite
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
