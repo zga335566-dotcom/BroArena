@@ -19,7 +19,6 @@ const $ = <T extends HTMLElement>(selector: string) => {
   if (!element) throw new Error(`Не найден элемент: ${selector}`);
   return element;
 };
-let mode: Mode = 'world';
 let tool: Tool = 'select';
 let selectedProp: PropType = 'goblin';
 let selectedObjectId: string | null = null;
@@ -136,7 +135,7 @@ function drawMap(): void {
     }
     if(object.id===selectedObjectId){ctx!.strokeStyle='#8bd17c';ctx!.lineWidth=1.5/zoom;ctx!.strokeRect(object.x*TILE,object.y*TILE,TILE,TILE);}
   }
-  if($('#show-grid').checked){
+  if(($('#show-grid') as HTMLInputElement).checked){
     ctx!.strokeStyle='rgba(240,220,195,.17)';ctx!.lineWidth=.5/zoom;
     for(let x=0;x<=currentMap.width;x++){ctx!.beginPath();ctx!.moveTo(x*TILE,0);ctx!.lineTo(x*TILE,currentMap.height*TILE);ctx!.stroke();}
     for(let y=0;y<=currentMap.height;y++){ctx!.beginPath();ctx!.moveTo(0,y*TILE);ctx!.lineTo(currentMap.width*TILE,y*TILE);ctx!.stroke();}
@@ -185,7 +184,7 @@ function renderObjectInspector():void {
   const title=document.createElement('p');title.textContent=`${PROPS[object.type].name} · ${object.x}, ${object.y}`;fields.append(title);
   let rule=rules.find(item=>item.objectId===object.id);
   if(!rule){rule={objectId:object.id,scope:'character',visibleWhen:'',spawnWhen:'',interactionWhen:'',variantWhen:''};rules.push(rule);}
-  const descriptions:[keyof Omit<PlacementRule,'objectId'>,string][]=[
+  const descriptions:[ 'visibleWhen' | 'spawnWhen' | 'interactionWhen' | 'variantWhen',string][]=[
     ['visibleWhen','Показывать, если (условие)'],['spawnWhen','Создавать, если (условие)'],['interactionWhen','Разрешить взаимодействие, если'],['variantWhen','Вариант внешнего вида, если']];
   const scopeLabel=document.createElement('label');scopeLabel.textContent='Область действия состояния';
   const scopeSelect=document.createElement('select');
@@ -202,7 +201,6 @@ function renderObjectInspector():void {
   fields.append(remove);
 }
 function setMode(next:Mode):void {
-  mode=next;
   $('#world-tools').hidden=next!=='world';$('#story-tools').hidden=next!=='story';
   $('#world-workspace').hidden=next!=='world';$('#story-workspace').hidden=next!=='story';
   $('#object-inspector').hidden=next!=='world'||!selectedObjectId;
