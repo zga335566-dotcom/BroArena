@@ -9,6 +9,10 @@ export type PropType =
   | 'door'
   | 'player'
   | 'goblin'
+  | 'npc_niece'
+  | 'npc_aunt'
+  | 'npc_zatupkovich'
+  | 'npc_visser'
   | 'axe'
   | 'bow'
   | 'house'
@@ -125,6 +129,50 @@ export const PROPS: Record<PropType, PropDef> = {
     unique: false,
     offsetY: 0,
     scale: 1,
+    depthBias: 20,
+  },
+  npc_niece: {
+    type: 'npc_niece',
+    name: 'Племянница',
+    texture: 'npc_niece_idle_anim_f0',
+    group: 'Персонажи',
+    solid: false,
+    unique: false,
+    offsetY: 0,
+    scale: 1.35,
+    depthBias: 20,
+  },
+  npc_aunt: {
+    type: 'npc_aunt',
+    name: 'Тётя',
+    texture: 'npc_aunt_idle_anim_f0',
+    group: 'Персонажи',
+    solid: false,
+    unique: false,
+    offsetY: 0,
+    scale: 1.35,
+    depthBias: 20,
+  },
+  npc_zatupkovich: {
+    type: 'npc_zatupkovich',
+    name: 'Затупкович',
+    texture: 'npc_zatupkovich_idle_anim_f0',
+    group: 'Персонажи',
+    solid: false,
+    unique: false,
+    offsetY: 0,
+    scale: 1.35,
+    depthBias: 20,
+  },
+  npc_visser: {
+    type: 'npc_visser',
+    name: 'Виссёр',
+    texture: 'npc_visser_idle_anim_f0',
+    group: 'Персонажи',
+    solid: false,
+    unique: false,
+    offsetY: 0,
+    scale: 1.35,
     depthBias: 20,
   },
   axe: {
