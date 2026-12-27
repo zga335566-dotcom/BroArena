@@ -23,7 +23,7 @@ export function formatCondition(expression: ConditionExpression): string {
 export function parseCondition(source: string, variables: StoryVariable[]): ConditionParseResult {
   const input = source.trim();
   if (!input) return { expression: null, error: null };
-  const match = /^([a-z][a-z0-9_]{0,63})\s*(==|!=|>=|<=|>|<)\s*(true|false|-?\d+(?:\.\d+)?|"(?:[^"\\\\]|\\\\.)*"|'(?:[^'\\\\]|\\\\.)*')$/.exec(input);
+  const match = /^([a-z][a-z0-9_]{0,63})\s*(==|!=|>=|<=|>|<)\s*(true|false|-?\d+(?:\.\d+)?|"(?:[^"\\\\]|\\\\.)*")$/.exec(input);
   if (!match) return { expression: null, error: 'Используйте сравнение: variable_id == true, level >= 5 или route == "helped".' };
   const variable = variables.find(item => item.id === match[1]);
   if (!variable) return { expression: null, error: `Переменная «${match[1]}» не объявлена в истории.` };
@@ -32,7 +32,7 @@ export function parseCondition(source: string, variables: StoryVariable[]): Cond
   if (raw === 'true' || raw === 'false') value = raw === 'true';
   else if (/^-?\d/.test(raw)) value = Number(raw);
   else {
-    try { value = JSON.parse(raw.startsWith("'") ? JSON.stringify(raw.slice(1, -1)) : raw) as string; }
+    try { value = JSON.parse(raw) as string; }
     catch { return { expression: null, error: 'Некорректная строковая константа.' }; }
   }
   if (typeof value !== variable.type) return { expression: null, error: `Переменная «${variable.id}» имеет тип ${variable.type}, а условие использует ${typeof value}.` };
