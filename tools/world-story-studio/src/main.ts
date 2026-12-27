@@ -279,9 +279,9 @@ function renderObjectInspector():void {
   patrolInput.addEventListener('change',()=>{
     const raw=patrolInput.value.trim();
     if(!raw){rule!.patrolPath=[];saveProject();drawMap();renderProjectValidation();return;}
-    const points=raw.split(';').map(part=>part.trim()).filter(Boolean).map(part=>part.split(',').map(value=>Number(value.trim())));
-    if(points.some(point=>point.length!==2||!point.every(Number.isInteger))){setStatus('Маршрут должен содержать целочисленные координаты x,y через точку с запятой.');patrolInput.value=(rule!.patrolPath??[]).map(point=>`${point.x},${point.y}`).join('; ');return;}
-    rule!.patrolPath=points.map(([x,y])=>({x,y}));saveProject();drawMap();renderProjectValidation();
+    const points=raw.split(';').map(part=>part.trim()).filter(Boolean).map(part=>part.split(',').map(value=>value.trim()));
+    if(points.some(point=>point.length!==2||!point.every(value=>/^-?\\d+$/.test(value)))){setStatus('Маршрут должен содержать целочисленные координаты x,y через точку с запятой.');patrolInput.value=(rule!.patrolPath??[]).map(point=>`${point.x},${point.y}`).join('; ');return;}
+    rule!.patrolPath=points.map(([x,y])=>({x:Number(x),y:Number(y)}));saveProject();drawMap();renderProjectValidation();
   });
   patrolLabel.append(patrolInput);fields.append(patrolLabel);
   for(const [key,labelText] of descriptions){
