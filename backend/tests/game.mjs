@@ -76,8 +76,9 @@ try{
  await a.wait(f=>f.players[0].map==='training-arena')
  await a.page.waitForTimeout(450)
  let upgrades=0
- a.page.on('request',r=>{if(r.url().endsWith('/character/command')&&r.postDataJSON()?.kind==='skill')upgrades++})
+ a.page.on('request',r=>{if(r.url().endsWith('/progression/learn'))upgrades++})
  await a.page.keyboard.press('p')
+ assert.equal(await a.page.locator('[data-skill]').count(),25)
  const strike=a.page.locator('[data-skill="up2"]')
  await strike.dblclick()
  await a.page.waitForSelector('[data-skill="up2"].unlocked')

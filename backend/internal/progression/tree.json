@@ -5,18 +5,20 @@
     {
       "id": "core",
       "name": "Основа",
-      "description": "Основа",
+      "description": "Основа древа. Открывает первые навыки.",
       "type": "notable",
       "domain": "combat",
       "position": {
-        "x": 0,
-        "y": 0
+        "x": 360,
+        "y": 300
       },
       "connections": [
         "up1",
         "down1",
         "mind",
-        "smith"
+        "smith",
+        "survival",
+        "scout"
       ],
       "cost": {
         "resource": "character",
@@ -28,12 +30,12 @@
     {
       "id": "up1",
       "name": "Сила",
-      "description": "Сила",
+      "description": "Урон любого оружия +1.",
       "type": "small",
       "domain": "combat",
       "position": {
-        "x": 150,
-        "y": 0
+        "x": 360,
+        "y": 220
       },
       "connections": [
         "core",
@@ -62,12 +64,12 @@
     {
       "id": "up2",
       "name": "Удар",
-      "description": "Удар",
+      "description": "Дальность ближнего боя +8.",
       "type": "small",
       "domain": "combat",
       "position": {
-        "x": 300,
-        "y": 0
+        "x": 260,
+        "y": 172
       },
       "connections": [
         "up1",
@@ -94,12 +96,12 @@
     {
       "id": "up3",
       "name": "Ярость",
-      "description": "Ярость",
+      "description": "Время перезарядки −20%.",
       "type": "small",
       "domain": "combat",
       "position": {
-        "x": 450,
-        "y": 0
+        "x": 177,
+        "y": 125
       },
       "connections": [
         "up2"
@@ -125,12 +127,12 @@
     {
       "id": "down1",
       "name": "Стойкость",
-      "description": "Стойкость",
+      "description": "Входящий урон −1, минимум 1.",
       "type": "small",
       "domain": "combat",
       "position": {
-        "x": 0,
-        "y": 120
+        "x": 464,
+        "y": 300
       },
       "connections": [
         "core",
@@ -157,16 +159,18 @@
     {
       "id": "down2",
       "name": "Броня",
-      "description": "Броня",
+      "description": "Дополнительно −1 к входящему урону.",
       "type": "small",
       "domain": "combat",
       "position": {
-        "x": 150,
-        "y": 120
+        "x": 553,
+        "y": 300
       },
       "connections": [
         "down1",
-        "down3"
+        "down3",
+        "guard",
+        "life"
       ],
       "cost": {
         "resource": "character",
@@ -189,12 +193,12 @@
     {
       "id": "down3",
       "name": "Живучесть",
-      "description": "Живучесть",
+      "description": "Максимум здоровья +20.",
       "type": "small",
       "domain": "combat",
       "position": {
-        "x": 300,
-        "y": 120
+        "x": 644,
+        "y": 300
       },
       "connections": [
         "down2"
@@ -220,12 +224,12 @@
     {
       "id": "might",
       "name": "Мощь",
-      "description": "Мощь",
+      "description": "Сила +2. Повышает здоровье и урон.",
       "type": "small",
       "domain": "combat",
       "position": {
-        "x": 450,
-        "y": 120
+        "x": 360,
+        "y": 155
       },
       "connections": [
         "up1",
@@ -252,15 +256,16 @@
     {
       "id": "agility",
       "name": "Ловкость",
-      "description": "Ловкость",
+      "description": "Ловкость +2. Ускоряет перезарядку.",
       "type": "small",
       "domain": "combat",
       "position": {
-        "x": 0,
-        "y": 240
+        "x": 460,
+        "y": 172
       },
       "connections": [
-        "up1"
+        "up1",
+        "wind"
       ],
       "cost": {
         "resource": "character",
@@ -283,15 +288,16 @@
     {
       "id": "mind",
       "name": "Разум",
-      "description": "Разум",
+      "description": "Интеллект +2. Усиливает огненный посох.",
       "type": "small",
       "domain": "combat",
       "position": {
-        "x": 150,
-        "y": 240
+        "x": 256,
+        "y": 300
       },
       "connections": [
-        "core"
+        "core",
+        "rune"
       ],
       "cost": {
         "resource": "character",
@@ -314,12 +320,12 @@
     {
       "id": "training",
       "name": "Военная подготовка",
-      "description": "Военная подготовка",
+      "description": "Урон любого оружия +3.",
       "type": "advanced",
       "domain": "combat",
       "position": {
-        "x": 300,
-        "y": 240
+        "x": 360,
+        "y": 94
       },
       "connections": [
         "might",
@@ -346,12 +352,12 @@
     {
       "id": "focus",
       "name": "Концентрация",
-      "description": "Концентрация",
+      "description": "Урон оружия +10%.",
       "type": "small",
       "domain": "combat",
       "position": {
-        "x": 450,
-        "y": 240
+        "x": 360,
+        "y": 32
       },
       "connections": [
         "training",
@@ -379,12 +385,12 @@
     {
       "id": "flame",
       "name": "Огненная закалка",
-      "description": "Огненная закалка",
+      "description": "Половина физического урона переходит в горение.",
       "type": "keystone",
       "domain": "combat",
       "position": {
-        "x": 0,
-        "y": 360
+        "x": 263,
+        "y": 32
       },
       "connections": [
         "focus"
@@ -416,12 +422,12 @@
     {
       "id": "steel",
       "name": "Стальная закалка",
-      "description": "Стальная закалка",
+      "description": "Итоговый урон оружия +25%.",
       "type": "keystone",
       "domain": "combat",
       "position": {
-        "x": 150,
-        "y": 360
+        "x": 457,
+        "y": 32
       },
       "connections": [
         "focus"
@@ -452,15 +458,16 @@
     {
       "id": "smith",
       "name": "Кузнечное дело",
-      "description": "Кузнечное дело",
+      "description": "Открывает ковку меча. Урон обычного меча +1.",
       "type": "unlock",
       "domain": "profession",
       "position": {
-        "x": 300,
-        "y": 360
+        "x": 360,
+        "y": 408
       },
       "connections": [
-        "core"
+        "core",
+        "forge"
       ],
       "cost": {
         "resource": "profession",
@@ -500,6 +507,319 @@
           "target": "forge"
         }
       ]
+    },
+    {
+      "id": "wind",
+      "name": "Порыв",
+      "type": "small",
+      "domain": "combat",
+      "connections": [
+        "agility"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "agility"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "cooldown",
+          "value": -0.1,
+          "operation": "more"
+        }
+      ],
+      "position": {
+        "x": 543,
+        "y": 125
+      },
+      "description": "Время перезарядки −10%."
+    },
+    {
+      "id": "rune",
+      "name": "Знания",
+      "type": "small",
+      "domain": "combat",
+      "connections": [
+        "mind",
+        "star",
+        "sun",
+        "moon"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "mind"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "intelligence",
+          "value": 3,
+          "operation": "flat"
+        }
+      ],
+      "position": {
+        "x": 167,
+        "y": 300
+      },
+      "description": "Интеллект +3."
+    },
+    {
+      "id": "star",
+      "name": "Озарение",
+      "type": "small",
+      "domain": "combat",
+      "connections": [
+        "rune"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "rune"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "intelligence",
+          "value": 5,
+          "operation": "flat"
+        }
+      ],
+      "position": {
+        "x": 76,
+        "y": 300
+      },
+      "description": "Интеллект +5."
+    },
+    {
+      "id": "sun",
+      "name": "Свет",
+      "type": "small",
+      "domain": "combat",
+      "connections": [
+        "rune"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "rune"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "damage",
+          "value": 1,
+          "operation": "flat"
+        }
+      ],
+      "position": {
+        "x": 100,
+        "y": 225
+      },
+      "description": "Урон оружия +1."
+    },
+    {
+      "id": "moon",
+      "name": "Сумерки",
+      "type": "small",
+      "domain": "combat",
+      "connections": [
+        "rune"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "rune"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "dexterity",
+          "value": 2,
+          "operation": "flat"
+        }
+      ],
+      "position": {
+        "x": 100,
+        "y": 375
+      },
+      "description": "Ловкость +2."
+    },
+    {
+      "id": "guard",
+      "name": "Бастион",
+      "type": "small",
+      "domain": "defense",
+      "connections": [
+        "down2"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "down2"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "defense",
+          "value": 1,
+          "operation": "flat"
+        }
+      ],
+      "position": {
+        "x": 620,
+        "y": 225
+      },
+      "description": "Защита +1."
+    },
+    {
+      "id": "life",
+      "name": "Воля",
+      "type": "small",
+      "domain": "defense",
+      "connections": [
+        "down2"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "down2"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "health",
+          "value": 10,
+          "operation": "flat"
+        }
+      ],
+      "position": {
+        "x": 620,
+        "y": 375
+      },
+      "description": "Максимум здоровья +10."
+    },
+    {
+      "id": "forge",
+      "name": "Тяжёлый молот",
+      "type": "small",
+      "domain": "profession",
+      "connections": [
+        "smith"
+      ],
+      "cost": {
+        "resource": "profession",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "smith"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "strength",
+          "value": 2,
+          "operation": "flat"
+        }
+      ],
+      "position": {
+        "x": 360,
+        "y": 500
+      },
+      "description": "Сила +2."
+    },
+    {
+      "id": "survival",
+      "name": "Выживание",
+      "type": "small",
+      "domain": "defense",
+      "connections": [
+        "core"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "core"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "health",
+          "value": 5,
+          "operation": "flat"
+        }
+      ],
+      "position": {
+        "x": 240,
+        "y": 435
+      },
+      "description": "Максимум здоровья +5."
+    },
+    {
+      "id": "scout",
+      "name": "Следопыт",
+      "type": "small",
+      "domain": "combat",
+      "connections": [
+        "core"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "core"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "dexterity",
+          "value": 2,
+          "operation": "flat"
+        }
+      ],
+      "position": {
+        "x": 480,
+        "y": 435
+      },
+      "description": "Ловкость +2."
     }
   ]
 }

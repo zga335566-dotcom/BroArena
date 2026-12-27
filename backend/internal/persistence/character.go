@@ -111,7 +111,10 @@ func (s *Store) Character(id int64, stash bool) (map[string]any, error) {
 		if err != nil {
 			return err
 		}
-		result = map[string]any{"revision": revision, "inventory": bag, "location": pos, "tutorialDone": done, "quest": json.RawMessage(quest), "buffs": map[string]any{"courageUntil": until}, "progress": map[string]any{"level": level, "xp": xp, "skillPoints": points, "unlocked": build.Learned, "stats": build.Stats, "unlocks": build.Unlocks}}
+		result = map[string]any{"revision": revision, "inventory": bag, "location": pos, "tutorialDone": done, "quest": json.RawMessage(quest), "buffs": map[string]any{"courageUntil": until}, "progress": map[string]any{
+			"level": level, "xp": xp, "skillPoints": points, "unlocked": build.Learned, "stats": build.Stats, "unlocks": build.Unlocks,
+			"profession": build.Profession, "achievements": build.Achievements,
+		}}
 		return nil
 	})
 	return result, err

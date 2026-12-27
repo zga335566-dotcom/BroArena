@@ -3,14 +3,25 @@ import { SKILL_LINKS, SKILL_NODES, neighborsOf } from './skillTree';
 import { hideItemTooltip, showItemTooltip } from './itemTooltip';
 import { toggleInventory } from './inventoryUi';
 import { toggleQuestJournal } from './questJournalUi';
+import { bindGlobalTree } from './globalTree';
+let globalOpen:((open:boolean)=>void)|undefined;
 
 let open = false;
-let studying=false;
+
 
 export function bindSkillTreeUi(): void {
   const panel = document.getElementById('skill-tree');
   const board = document.getElementById('skill-board');
   if (!panel || !board) return;
+  if(goServer){
+    globalOpen=bindGlobalTree(panel,()=>toggleSkillTree(false));
+    window.addEventListener('keydown',event=>{
+      if(event.repeat)return;
+      if(event.code==='KeyP'){event.preventDefault();toggleSkillTree()}
+      if(event.code==='Escape'&&open)toggleSkillTree(false);
+    });
+    return;
+  }
 
   board.innerHTML = `
     <svg class="skill-links" viewBox="0 0 320 540" aria-hidden="true">
@@ -27,31 +38,11 @@ export function bindSkillTreeUi(): void {
     `).join('')}
   `;
 
-  board.addEventListener('click', async (event) => {
+  board.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>('[data-skill]');
     const id = button?.dataset.skill;
     if (!id) return;
-    if(!goServer){tryUnlockSkill(id,neighborsOf(id));return}
-    const node=SKILL_NODES.find(n=>n.id===id);
-    const status=document.getElementById('skill-status');
-    if(!node||!status||studying)return;
-    if(isSkillUnlocked(id)){
-      status.textContent='«'+node.name+'» уже изучен. '+node.lines[0];
-      return;
-    }
-    if(!getProgress().skillPoints||!neighborsOf(id).some(isSkillUnlocked)){
-      status.textContent=skillStatusLine(id);
-      return;
-    }
-    studying=true;
-    status.textContent='Изучаем навык…';
-    try{
-      await goChange('skill',id);
-      status.textContent=isSkillUnlocked(id)
-        ? 'Изучен навык «'+node.name+'». '+node.lines[0]
-        : !getProgress().skillPoints ? 'Нужно очко навыка.' : 'Не удалось подтвердить изучение навыка. Попробуйте ещё раз.';
-      if(open&&button?.matches(':hover'))updateSkillTooltip(button,event.clientX,event.clientY);
-    }finally{studying=false}
+    tryUnlockSkill(id,neighborsOf(id));
   });
 
   board.addEventListener('pointermove', (event) => {
@@ -74,11 +65,12 @@ export function toggleSkillTree(force?: boolean): void {
   open = force ?? !open;
   if (open) {
     const status=document.getElementById('skill-status');
-    if(status&&!studying)status.textContent='';
+    if(status)status.textContent='';
     toggleInventory(false);
     toggleQuestJournal(false);
   }
   document.getElementById('skill-tree')?.classList.toggle('open', open);
+  if(globalOpen){globalOpen(open);return}
   if (open) renderSkillTree();
   else hideItemTooltip();
 }
@@ -133,4 +125,3 @@ function skillStatusLine(id: string): string {
   return 'Можно изучить за 1 очко.';
 }
 import {goServer} from './goLink';
-import {goChange} from './character';

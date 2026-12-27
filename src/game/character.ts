@@ -124,6 +124,17 @@ function layout(){
   return {value:i.activeSlot,moves};
 }
 let baseline:ReturnType<typeof layout>;
+export function changeNode(op:'learn'|'reset',node:string,version:string){
+  if(practice)return Promise.resolve(false);
+  const change=chain.then(async()=>{
+    try{
+      const result=await command<{revision:number}>('progression/'+op,{node,version,revision});
+      revision=result.revision;
+    }finally{await refreshGoCharacter()}
+  });
+  chain=change.catch(()=>undefined);
+  return change.then(()=>true,()=>false);
+}
 export async function refreshGoCharacter(){
   const [state]=await Promise.all([fetchCharacter(),fetchStash()]);
   applyCharacter(state);

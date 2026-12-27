@@ -2,6 +2,8 @@ export const XP_PER_GOBLIN = 5;
 export const XP_TO_SECOND_LEVEL = 25;
 
 export interface ProgressState {
+  profession?: number;
+  achievements?: string[];
   stats?: Readonly<Record<string, number>>;
   unlocks?: string[];
   level: number;
@@ -19,6 +21,7 @@ export function hasGrant(id:string) { return grants.has(id); }
 let level = 1;
 let xp = 0;
 let skillPoints = 0;
+let profession=0, achievements:string[]=[];
 const unlocked = new Set<string>([CORE_NODE]);
 const listeners = new Set<() => void>();
 
@@ -28,6 +31,7 @@ export function onProgressChange(listener: () => void): () => void {
 }
 
 export function resetProgress(): void {
+  profession=0; achievements=[];
   serverStats=undefined;
   grants.clear();
   level = 1;
@@ -39,6 +43,7 @@ export function resetProgress(): void {
 }
 
 export function penalizeDeath(): void {
+  profession=0; achievements=[];
   serverStats=undefined;
   grants.clear();
   level = Math.max(1, level - 1);
@@ -54,6 +59,7 @@ export function getProgress(): ProgressState {
     level,
     xp,
     skillPoints,
+    profession,achievements:[...achievements],
     unlocked: [...unlocked],
     stats: serverStats,
     unlocks: [...grants],
@@ -97,6 +103,8 @@ export function restoreProgress(state: ProgressState | null | undefined): void {
     return;
   }
   serverStats=state.stats;
+  profession=state.profession??0;
+  achievements=state.achievements??[];
   grants=new Set(state.unlocks);
   level = Math.max(1, Math.floor(state.level) || 1);
   xp = Math.max(0, Math.floor(state.xp) || 0);
