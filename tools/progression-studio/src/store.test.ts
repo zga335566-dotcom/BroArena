@@ -1,0 +1,21 @@
+import { expect, test } from "vitest";
+import { useStudio } from "./store";
+import { fresh } from "./model";
+test("move, edit, undo, redo, start node", () => {
+  const s = useStudio.getState();
+  s.load(fresh());
+  s.add(41, 5);
+  s.move("node_1", -47, 33);
+  s.connect("core", "node_1");
+  s.update({ id: "test" });
+  expect(useStudio.getState().doc.nodes[0].connections).toEqual(["test"]);
+  s.undo();
+  expect(useStudio.getState().selected).toBe("core");
+  s.redo();
+  expect(useStudio.getState().doc.nodes[1].position).toEqual({ x: -47, y: 33 });
+  s.remove();
+  expect(useStudio.getState().doc.nodes).toHaveLength(2);
+  s.select("test");
+  s.remove();
+  expect(useStudio.getState().doc).toEqual(fresh());
+});
