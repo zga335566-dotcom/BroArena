@@ -84,3 +84,9 @@ Entity catalog cards now have a **Place on map** action. Choosing it switches th
 The object inspector also allows choosing an existing entity definition with a matching visual archetype. Condition edits now persist immediately to the project draft.
 
 The placement remains an editor-side authoring association. It does not yet cause the live Phaser client or Go server to spawn an entity from the catalog. The map object format is intentionally unchanged for compatibility.
+
+## Entity placement details
+
+The placement inspector now includes authoring metadata for facing direction and an optional patrol route. Patrol routes are entered as tile coordinates separated by semicolons, for example `4,5; 8,5; 8,9`. The map canvas draws the route and waypoint markers for review. Validation rejects malformed coordinate input in the editor and reports waypoints outside the current map bounds. Clearing the route removes its preview.
+
+These fields are stored in the studio placement rule, not in the legacy `MapObject` type. They describe intended runtime behavior only; the Phaser client and Go server do not yet execute patrol movement or orientation from this bundle. Runtime behavior will require a versioned content contract and server-side validation before it is enabled in game.
