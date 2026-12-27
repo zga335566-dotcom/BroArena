@@ -28,6 +28,7 @@ export interface StoryNode {
   type: StoryNodeType;
   title: string;
   text?: string;
+  speakerEntityId?: string;
   transitions: StoryTransition[];
   position?: { x: number; y: number };
 }
