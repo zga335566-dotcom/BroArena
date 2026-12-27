@@ -523,6 +523,17 @@ function renderNodeInspector():void {
   for(const type of types){const option=document.createElement('option');option.value=type;option.textContent=type;select.append(option);}
   select.value=node.type;select.addEventListener('change',()=>{node.type=select.value as StoryNodeType;if(node.type==='end')node.transitions=[];saveProject();renderStory();});typeLabel.append(select);host.append(typeLabel);
   if(['dialogue','journal','end'].includes(node.type))addField('Текст / запись дневника',node.text??'',value=>{node.text=value;},'textarea');
+  if(node.type==='dialogue'){
+    const speakerLabel=document.createElement('label');speakerLabel.textContent='Говорящий персонаж';
+    const speakerSelect=document.createElement('select');
+    const noSpeaker=document.createElement('option');noSpeaker.value='';noSpeaker.textContent='Без привязки к NPC';speakerSelect.append(noSpeaker);
+    for(const entity of entityDefinitions.filter(item=>item.kind==='npc'||item.behavior==='questgiver')){
+      const option=document.createElement('option');option.value=entity.id;option.textContent=entityLabel(entity);speakerSelect.append(option);
+    }
+    speakerSelect.value=node.speakerEntityId??'';
+    speakerSelect.addEventListener('change',()=>{node.speakerEntityId=speakerSelect.value||undefined;saveProject();renderNodeInspector();});
+    speakerLabel.append(speakerSelect);host.append(speakerLabel);
+  }
   if(node.type!=='end'){
     const heading=document.createElement('h3');heading.textContent='Переходы';host.append(heading);
     for(const edge of node.transitions){
@@ -580,6 +591,7 @@ function renderNodeInspector():void {
       valueLabel.append(control);previewSection.append(valueLabel);
     }
     const currentTitle=document.createElement('strong');currentTitle.textContent=current.title;previewSection.append(currentTitle);
+      if(current.speakerEntityId){const speaker=entityDefinitions.find(entity=>entity.id===current.speakerEntityId);const speakerName=document.createElement('strong');speakerName.textContent=speaker?speaker.name:'[Неизвестный NPC]';previewSection.append(speakerName);}
       if(current.text){const paragraph=document.createElement('p');paragraph.textContent=current.text;previewSection.append(paragraph);}
       if(current.type==='end'){const finished=document.createElement('p');finished.textContent='Конец тестового прохождения.';previewSection.append(finished);}
       for(const transition of current.transitions){
@@ -630,6 +642,9 @@ function collectProjectErrors():string[] {
       const parsed=parseCondition(value,story.variables??[]);
       if(parsed.error)items.push(`Объект ${rule.objectId}: ${parsed.error}`);
     }
+  }
+  for(const node of story.nodes){
+    if(node.speakerEntityId&&!entityDefinitions.some(entity=>entity.id===node.speakerEntityId&&(entity.kind==='npc'||entity.behavior==='questgiver')))items.push(`Диалоговый узел ${node.id} ссылается на отсутствующего или неподходящего NPC ${node.speakerEntityId}.`);
   }
   for(const node of story.nodes)for(const edge of node.transitions){
     const parsed=parseCondition(edge.condition??'',story.variables??[]);
