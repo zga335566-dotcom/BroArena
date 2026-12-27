@@ -34,3 +34,12 @@ The project export is not a deployable server content package yet. Do not copy i
 4. Add entity catalog metadata (NPC archetypes, monsters, interactables, loot).
 5. Add character-specific conditional placement preview and validate object/branch references.
 6. Implement Go runtime support and persistence before any production publication.
+
+## Latest graph-authoring slice
+
+- Story nodes now have persisted canvas positions.
+- The story workspace renders a node canvas with directional transition connectors and labels.
+- Nodes can be repositioned by dragging; positions are stored with the story draft.
+- A lightweight playtest preview can start at the story start node and follow outgoing transitions to inspect dialogue and branch flow.
+
+The preview is an authoring aid only: it does not mutate character quest state, enforce permanent choice persistence, model party instances, or run server-side conditions. It should not be used to certify quest behavior.
