@@ -80,6 +80,15 @@ export function validateStory(story: StoryDefinition): string[] {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(story.id)) errors.push('ID истории должен содержать только строчные латинские буквы, цифры и дефисы.');
   if (!story.title.trim()) errors.push('Укажите название истории.');
   if (!story.nodes.length) errors.push('В истории нет узлов.');
+  const variableIds = new Set<string>();
+  for (const variable of story.variables ?? []) {
+    if (!/^[a-z][a-z0-9_]{0,63}$/.test(variable.id)) errors.push(`Некорректный ID переменной: ${variable.id}`);
+    if (variableIds.has(variable.id)) errors.push(`Повторяется ID переменной: ${variable.id}`);
+    variableIds.add(variable.id);
+    if (!variable.label.trim()) errors.push(`У переменной ${variable.id} отсутствует название.`);
+    if (typeof variable.defaultValue !== variable.type) errors.push(`Начальное значение переменной ${variable.id} не соответствует типу ${variable.type}.`);
+  }
+
   const ids = new Set<string>();
   for (const node of story.nodes) {
     if (ids.has(node.id)) errors.push(`Повторяется ID узла: ${node.id}`);
