@@ -225,6 +225,34 @@ function renderEntityCatalog():void {
     description.addEventListener('change',()=>{entity.description=description.value;saveProject();});
     const tags=document.createElement('input');tags.value=entity.tags.join(', ');tags.placeholder='Теги через запятую';
     tags.addEventListener('change',()=>{entity.tags=[...new Set(tags.value.split(',').map(tag=>tag.trim()).filter(Boolean))];saveProject();});
+    if(entity.kind==='npc'||entity.behavior==='questgiver'){
+      if(!entity.npcProfile)entity.npcProfile={dialogueLines:[],interactionRadius:2,activeFromHour:0,activeToHour:24};
+      const profile=entity.npcProfile;
+      const npcPanel=document.createElement('section');npcPanel.className='npc-profile';
+      const npcHeading=document.createElement('strong');npcHeading.textContent='Профиль NPC';npcPanel.append(npcHeading);
+      const storyLinkLabel=document.createElement('label');storyLinkLabel.textContent='Связанный сюжетный узел';
+      const storyLink=document.createElement('select');
+      const noStoryLink=document.createElement('option');noStoryLink.value='';noStoryLink.textContent='Не связан';storyLink.append(noStoryLink);
+      for(const node of story.nodes){const option=document.createElement('option');option.value=node.id;option.textContent=`${node.title} · ${node.id}`;storyLink.append(option);}
+      storyLink.value=profile.linkedStoryNodeId??'';
+      storyLink.addEventListener('change',()=>{profile.linkedStoryNodeId=storyLink.value||undefined;saveProject();renderProjectValidation();});
+      storyLinkLabel.append(storyLink);npcPanel.append(storyLinkLabel);
+      const dialogueLabel=document.createElement('label');dialogueLabel.textContent='Реплики NPC (каждая строка — отдельная реплика)';
+      const dialogue=document.createElement('textarea');dialogue.rows=4;dialogue.value=profile.dialogueLines.join('\\n');dialogue.placeholder='Привет, путник!\\nЧто привело тебя сюда?';
+      dialogue.addEventListener('change',()=>{profile.dialogueLines=dialogue.value.split('\\n').map(line=>line.trim()).filter(Boolean);saveProject();});
+      dialogueLabel.append(dialogue);npcPanel.append(dialogueLabel);
+      const npcNumbers=document.createElement('div');npcNumbers.className='npc-numbers';
+      const numberField=(labelText:string,value:number,min:number,max:number,onChange:(value:number)=>void)=>{
+        const label=document.createElement('label');label.textContent=labelText;
+        const input=document.createElement('input');input.type='number';input.min=String(min);input.max=String(max);input.step='1';input.value=String(value);
+        input.addEventListener('change',()=>{const next=Number(input.value);if(!Number.isFinite(next)||next<min||next>max){input.value=String(value);return;}onChange(next);saveProject();renderProjectValidation();});
+        label.append(input);npcNumbers.append(label);
+      };
+      numberField('Радиус взаимодействия (клетки)',profile.interactionRadius,0,20,value=>{profile.interactionRadius=value;});
+      numberField('Активен с (час)',profile.activeFromHour,0,23,value=>{profile.activeFromHour=value;});
+      numberField('Активен до (час)',profile.activeToHour,1,24,value=>{profile.activeToHour=value;});
+      npcPanel.append(npcNumbers);card.append(npcPanel);
+    }
     const remove=document.createElement('button');remove.className='danger';remove.textContent='Удалить сущность';
     remove.addEventListener('click',()=>{
       const used=rules.some(rule=>rule.entityId===entity.id);
@@ -444,6 +472,7 @@ function renderStory():void {
   renderGraphEdges(svg);
   renderVariables();
   renderNodeInspector();
+  renderEntityCatalog();
 }
 function renderNodeInspector():void {
   const host=$('#node-inspector');host.replaceChildren();
@@ -532,7 +561,7 @@ function validateStoryUi():void {
 }
 function collectProjectErrors():string[] {
   const items:string[]=[];
-  items.push(...validateEntityDefinitions(entityDefinitions));
+  items.push(...validateEntityDefinitions(entityDefinitions,new Set(story.nodes.map(node=>node.id))));
   if(!currentMap){items.push('Карта не загружена.');return items;}
   const ids=new Set(currentMap.objects.map(item=>item.id));
   for(const rule of rules){
