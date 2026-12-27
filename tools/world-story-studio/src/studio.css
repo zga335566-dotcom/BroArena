@@ -45,3 +45,11 @@
 .linked-entity-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:11px}
 .linked-entity-row small{color:var(--muted)}
 @media(max-width:650px){.npc-numbers{grid-template-columns:1fr}.linked-entity-row{align-items:flex-start;flex-direction:column}}
+
+.npc-schedule{display:grid;gap:7px;margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}
+.npc-schedule>strong{font-size:11px;color:var(--accent)}
+.npc-schedule>small{font-size:10px;color:var(--muted)}
+.npc-schedule-row{display:grid;grid-template-columns:minmax(90px,1.3fr) minmax(90px,1fr) repeat(4,minmax(48px,.55fr)) 28px;gap:4px;align-items:center}
+.npc-schedule-row input,.npc-schedule-row select{box-sizing:border-box;width:100%;min-width:0;padding:6px 4px;border:1px solid var(--line);border-radius:4px;background:#100d0a;color:var(--text);font:10px/1.3 inherit}
+.npc-schedule-row button{padding:4px}
+@media(max-width:850px){.npc-schedule-row{grid-template-columns:1fr 1fr 1fr 1fr}.npc-schedule-row input:first-child{grid-column:span 2}}
