@@ -90,3 +90,17 @@ The placement remains an editor-side authoring association. It does not yet caus
 The placement inspector now includes authoring metadata for facing direction and an optional patrol route. Patrol routes are entered as tile coordinates separated by semicolons, for example `4,5; 8,5; 8,9`. The map canvas draws the route and waypoint markers for review. Validation rejects malformed coordinate input in the editor and reports waypoints outside the current map bounds. Clearing the route removes its preview.
 
 These fields are stored in the studio placement rule, not in the legacy `MapObject` type. They describe intended runtime behavior only; the Phaser client and Go server do not yet execute patrol movement or orientation from this bundle. Runtime behavior will require a versioned content contract and server-side validation before it is enabled in game.
+
+## NPC Inspector and story binding
+
+NPC/questgiver entity definitions now support an optional authoring profile:
+- dialogue lines (one line per entry);
+- a link to a node in the current story graph;
+- interaction radius in map tiles;
+- active-from and active-until hours.
+
+The story graph displays the number of linked NPC definitions on each node. Selecting a node shows its linked NPCs and, when a linked NPC has a placement on the currently open map, offers a shortcut to select and highlight that placement in the map editor. The project validator checks the linked story-node ID and NPC profile ranges.
+
+Compatibility: entity profiles are optional and older drafts are upgraded in memory with defaults when the NPC inspector is opened. Profiles are exported as part of the studio bundle.
+
+Runtime boundary: dialogue lines, schedule, interaction radius, and story-node binding are authoring data only. They do not yet drive NPC dialogue, daily schedules, interaction range, or quest progression in Phaser/Go. A future shared versioned schema and server-authoritative runtime must define these semantics before production use.
