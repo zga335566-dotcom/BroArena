@@ -57,3 +57,7 @@ The authoring prototype now supports declared story variables:
 Conditions are parsed into typed comparisons and evaluated by a small allowlisted evaluator. No dynamic code evaluation is used. This is editor-side simulation only; the Go server still needs an independently implemented parser, validator, persistence model, and runtime before these conditions have any effect in the live game.
 
 Variable scope is authoring metadata at this stage. Character, party-instance, and world persistence semantics are not implemented by the game runtime yet.
+
+## Build automation
+
+A GitHub Actions workflow now runs `npm ci` and `npm run build` for pushes to `feature/story-editor-live` and pull requests targeting `main`. The workflow has been added, but no run result has been observed yet; a green build must not be assumed until GitHub Actions reports it.
