@@ -402,6 +402,7 @@ function renderVariables():void {
       if(!/^[a-z][a-z0-9_]{0,63}$/.test(next)||story.variables!.some(item=>item!==variable&&item.id===next)){name.value=variable.id;return;}
       const previous=variable.id;variable.id=next;
       for(const node of story.nodes)for(const edge of node.transitions)if(edge.condition&&edge.condition.startsWith(previous))edge.condition=next+edge.condition.slice(previous.length);
+      for(const node of story.nodes)for(const edge of node.transitions)for(const effect of edge.effects??[])if(effect.variableId===previous)effect.variableId=next;
       for(const rule of rules)for(const key of ['visibleWhen','spawnWhen','interactionWhen','variantWhen'] as const)rule[key]=rule[key].replace(new RegExp('^'+previous+'\\b'),next);
       saveProject();renderVariables();
     });
