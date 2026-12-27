@@ -117,7 +117,7 @@ function drawMap(): void {
     const img=imageFor(key); if(img.complete && img.naturalWidth) ctx!.drawImage(img,x*TILE,y*TILE,TILE,TILE);
   }
   const previewEnabled=($('#preview-conditions') as HTMLInputElement).checked;
-  const previewState=previewEnabled?previewValues:Object.fromEntries((story.variables??[]).map(variable=>[variable.id,variable.defaultValue]));
+  const previewState=previewEnabled&&previewNodeId?previewValues:Object.fromEntries((story.variables??[]).map(variable=>[variable.id,variable.defaultValue]));
   for(const object of [...currentMap.objects].sort((a,b)=>a.y-b.y)){
     const rule=rules.find(item=>item.objectId===object.id);
     const visibilityChecks=[rule?.visibleWhen,rule?.spawnWhen].filter((value):value is string=>!!value);
