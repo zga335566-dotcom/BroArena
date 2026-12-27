@@ -8,7 +8,7 @@ import {
 } from '../../../src/game/maps';
 import { createStory, validateStory, type StoryDefinition, type StoryNode, type StoryNodeType, type StoryVariable, type StoryValueType, type StateScope } from './model';
 import { parseCondition, evaluateCondition } from './conditions';
-import { createEntityDefinition, validateEntityDefinitions, entityLabel, type EntityDefinition, type EntityKind, type EntityBehavior } from './entities';
+import { createEntityDefinition, validateEntityDefinitions, entityLabel, type EntityDefinition, type EntityKind, type EntityBehavior, type NpcActivity } from './entities';
 
 type Mode = 'world' | 'story';
 type Tool = 'select' | 'place' | 'erase';
@@ -226,7 +226,8 @@ function renderEntityCatalog():void {
     const tags=document.createElement('input');tags.value=entity.tags.join(', ');tags.placeholder='Теги через запятую';
     tags.addEventListener('change',()=>{entity.tags=[...new Set(tags.value.split(',').map(tag=>tag.trim()).filter(Boolean))];saveProject();});
     if(entity.kind==='npc'||entity.behavior==='questgiver'){
-      if(!entity.npcProfile)entity.npcProfile={dialogueLines:[],interactionRadius:2,activeFromHour:0,activeToHour:24};
+      if(!entity.npcProfile)entity.npcProfile={dialogueLines:[],interactionRadius:2,activeFromHour:0,activeToHour:24,schedule:[]};
+      if(!Array.isArray(entity.npcProfile.schedule))entity.npcProfile.schedule=[];
       const profile=entity.npcProfile;
       const npcPanel=document.createElement('section');npcPanel.className='npc-profile';
       const npcHeading=document.createElement('strong');npcHeading.textContent='Профиль NPC';npcPanel.append(npcHeading);
@@ -251,7 +252,38 @@ function renderEntityCatalog():void {
       numberField('Радиус взаимодействия (клетки)',profile.interactionRadius,0,20,value=>{profile.interactionRadius=value;});
       numberField('Активен с (час)',profile.activeFromHour,0,23,value=>{profile.activeFromHour=value;});
       numberField('Активен до (час)',profile.activeToHour,1,24,value=>{profile.activeToHour=value;});
-      npcPanel.append(npcNumbers);card.append(npcPanel);
+      npcPanel.append(npcNumbers);
+      const scheduleSection=document.createElement('section');scheduleSection.className='npc-schedule';
+      const scheduleHeading=document.createElement('strong');scheduleHeading.textContent='Ежедневное расписание';scheduleSection.append(scheduleHeading);
+      const scheduleHint=document.createElement('small');scheduleHint.textContent='Интервалы задаются по игровым часам. Координаты — клетки текущей карты.';scheduleSection.append(scheduleHint);
+      for(const entry of profile.schedule){
+        const scheduleRow=document.createElement('div');scheduleRow.className='npc-schedule-row';
+        const rowTitle=document.createElement('input');rowTitle.value=entry.label;rowTitle.placeholder='Название действия';
+        rowTitle.addEventListener('change',()=>{entry.label=rowTitle.value.trim();saveProject();renderProjectValidation();});
+        const activity=document.createElement('select');
+        const activities:[NpcActivity,string][]=[['idle','Свободное время'],['work','Работа'],['sleep','Сон'],['patrol','Патруль']];
+        for(const [value,label] of activities){const option=document.createElement('option');option.value=value;option.textContent=label;activity.append(option);}
+        activity.value=entry.activity;activity.addEventListener('change',()=>{entry.activity=activity.value as NpcActivity;saveProject();});
+        const from=document.createElement('input');from.type='number';from.min='0';from.max='23';from.value=String(entry.startHour);from.title='Начало, час';
+        from.addEventListener('change',()=>{const value=Number(from.value);if(!Number.isInteger(value)||value<0||value>23){from.value=String(entry.startHour);return;}entry.startHour=value;saveProject();renderProjectValidation();});
+        const to=document.createElement('input');to.type='number';to.min='1';to.max='24';to.value=String(entry.endHour);to.title='Окончание, час';
+        to.addEventListener('change',()=>{const value=Number(to.value);if(!Number.isInteger(value)||value<1||value>24){to.value=String(entry.endHour);return;}entry.endHour=value;saveProject();renderProjectValidation();});
+        const x=document.createElement('input');x.type='number';x.min='0';x.value=String(entry.destinationX);x.title='Координата X';
+        const y=document.createElement('input');y.type='number';y.min='0';y.value=String(entry.destinationY);y.title='Координата Y';
+        const updatePoint=()=>{const px=Number(x.value),py=Number(y.value);if(!Number.isInteger(px)||!Number.isInteger(py)||px<0||py<0){x.value=String(entry.destinationX);y.value=String(entry.destinationY);return;}entry.destinationX=px;entry.destinationY=py;saveProject();renderProjectValidation();};
+        x.addEventListener('change',updatePoint);y.addEventListener('change',updatePoint);
+        const removeSchedule=document.createElement('button');removeSchedule.className='danger';removeSchedule.textContent='×';removeSchedule.title='Удалить интервал';
+        removeSchedule.addEventListener('click',()=>{profile.schedule=profile.schedule.filter(item=>item!==entry);saveProject();renderEntityCatalog();renderProjectValidation();});
+        scheduleRow.append(rowTitle,activity,from,to,x,y,removeSchedule);scheduleSection.append(scheduleRow);
+      }
+      const addSchedule=document.createElement('button');addSchedule.textContent='Добавить событие расписания';
+      addSchedule.addEventListener('click',()=>{
+        let index=profile.schedule.length+1;let id=`schedule_${index}`;
+        while(profile.schedule.some(item=>item.id===id)){index++;id=`schedule_${index}`;}
+        profile.schedule.push({id,label:'Новое действие',startHour:9,endHour:17,activity:'work',destinationX:0,destinationY:0});
+        saveProject();renderEntityCatalog();renderProjectValidation();
+      });
+      scheduleSection.append(addSchedule);npcPanel.append(scheduleSection);card.append(npcPanel);
     }
     const remove=document.createElement('button');remove.className='danger';remove.textContent='Удалить сущность';
     remove.addEventListener('click',()=>{
