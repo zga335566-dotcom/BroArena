@@ -132,3 +132,11 @@ These capabilities are authoring and local-preview behavior only. They do not ex
 Dialogue nodes support ordered dialogue lines. Each line has a stable ID, optional NPC/questgiver speaker reference, text, and an authoring emotion tag (neutral, happy, sad, angry, worried). The inspector allows adding/removing lines and editing speaker, emotion, and text. The local story preview renders the lines as separate conversation bubbles and falls back to the legacy node text when no lines are configured. Validation checks that every line speaker references an existing NPC/questgiver.
 
 Emotion tags currently affect editor preview styling only. They are metadata for future runtime portrait/expression/animation mapping; no character animation or in-game dialogue execution is implied.
+
+## Map character import and dialogue actors
+
+The Studio imports placed map character props into the Entity Catalog so they can be referenced by dialogue scenes. Import runs when a map opens and can also be triggered manually with **Import characters from map**. The current character props map to reusable templates: the player marker becomes a `player` actor and goblins become `monster` actors. Placement rules are linked to the matching entity template; multiple placements of the same prop type reuse one template. The spawn marker is intentionally excluded.
+
+Dialogue participants and line speakers may reference NPC, monster, or player actor definitions (and questgiver behavior). Entity ID renames update placement links, scene participant references, legacy speaker references, and individual dialogue-line speakers.
+
+Import creates authoring definitions and links only. It does not change runtime entity behavior or publish anything to the live game.
