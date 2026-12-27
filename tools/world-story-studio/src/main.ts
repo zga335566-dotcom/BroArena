@@ -235,6 +235,11 @@ function renderEntityCatalog():void {
       if(!/^[a-z][a-z0-9_]{1,63}$/.test(next)||entityDefinitions.some(item=>item!==entity&&item.id===next)){id.value=entity.id;return;}
       const previous=entity.id;entity.id=next;
       for(const rule of rules)if(rule.entityId===previous)rule.entityId=next;
+      for(const node of story.nodes){
+        if(node.speakerEntityId===previous)node.speakerEntityId=next;
+        node.participantEntityIds=node.participantEntityIds?.map(id=>id===previous?next:id);
+        for(const line of node.dialogueLines??[])if(line.speakerEntityId===previous)line.speakerEntityId=next;
+      }
       saveProject();renderEntityCatalog();renderObjectInspector();
     });
     const name=document.createElement('input');name.value=entity.name;name.placeholder='Название сущности';
@@ -756,8 +761,8 @@ function collectProjectErrors():string[] {
     }
   }
   for(const node of story.nodes){
-    for(const participantId of node.participantEntityIds??(node.speakerEntityId?[node.speakerEntityId]:[]))if(!entityDefinitions.some(entity=>entity.id===participantId&&(entity.kind==='npc'||entity.behavior==='questgiver')))items.push(`Диалоговый узел ${node.id} ссылается на отсутствующего или неподходящего NPC ${participantId}.`);
-    for(const line of node.dialogueLines??[])if(line.speakerEntityId&&!entityDefinitions.some(entity=>entity.id===line.speakerEntityId&&(entity.kind==='npc'||entity.behavior==='questgiver')))items.push(`Реплика ${line.id} ссылается на отсутствующего или неподходящего NPC ${line.speakerEntityId}.`);
+    for(const participantId of node.participantEntityIds??(node.speakerEntityId?[node.speakerEntityId]:[]))if(!entityDefinitions.some(entity=>entity.id===participantId&&(entity.kind==='npc'||entity.kind==='monster'||entity.kind==='player'||entity.behavior==='questgiver')))items.push(`Диалоговый узел ${node.id} ссылается на отсутствующего или неподходящего NPC ${participantId}.`);
+    for(const line of node.dialogueLines??[])if(line.speakerEntityId&&!entityDefinitions.some(entity=>entity.id===line.speakerEntityId&&(entity.kind==='npc'||entity.kind==='monster'||entity.kind==='player'||entity.behavior==='questgiver')))items.push(`Реплика ${line.id} ссылается на отсутствующего или неподходящего NPC ${line.speakerEntityId}.`);
   }
   for(const node of story.nodes)for(const edge of node.transitions){
     const parsed=parseCondition(edge.condition??'',story.variables??[]);
