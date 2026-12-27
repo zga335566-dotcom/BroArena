@@ -11,7 +11,7 @@ import { parseCondition, evaluateCondition } from './conditions';
 
 type Mode = 'world' | 'story';
 type Tool = 'select' | 'place' | 'erase';
-interface PlacementRule { objectId: string; visibleWhen: string; spawnWhen: string; interactionWhen: string; variantWhen: string; }
+interface PlacementRule { objectId: string; scope: StateScope; visibleWhen: string; spawnWhen: string; interactionWhen: string; variantWhen: string; }
 interface StudioProject { schemaVersion: 1; mapId: string; map: LocationMap; story: StoryDefinition; placementRules: PlacementRule[]; }
 const STORAGE = 'broarena-world-story-studio:project:v1';
 const $ = <T extends HTMLElement>(selector: string) => {
@@ -175,14 +175,18 @@ function renderObjectInspector():void {
   section.hidden=false;
   const title=document.createElement('p');title.textContent=`${PROPS[object.type].name} · ${object.x}, ${object.y}`;fields.append(title);
   let rule=rules.find(item=>item.objectId===object.id);
-  if(!rule){rule={objectId:object.id,visibleWhen:'',spawnWhen:'',interactionWhen:'',variantWhen:''};rules.push(rule);}
+  if(!rule){rule={objectId:object.id,scope:'character',visibleWhen:'',spawnWhen:'',interactionWhen:'',variantWhen:''};rules.push(rule);}
   const descriptions:[keyof Omit<PlacementRule,'objectId'>,string][]=[
     ['visibleWhen','Показывать, если (условие)'],['spawnWhen','Создавать, если (условие)'],['interactionWhen','Разрешить взаимодействие, если'],['variantWhen','Вариант внешнего вида, если']];
+  const scopeLabel=document.createElement('label');scopeLabel.textContent='Область действия состояния';
+  const scopeSelect=document.createElement('select');
+  const scopeOptions:[StateScope,string][]=[['character','Персонально для персонажа'],['party_instance','Для экземпляра группы'],['world','Глобально для мира']];
+  for(const [value,text] of scopeOptions){const option=document.createElement('option');option.value=value;option.textContent=text;scopeSelect.append(option);}
+  scopeSelect.value=rule.scope??'character';
+  scopeSelect.addEventListener('change',()=>{rule!.scope=scopeSelect.value as StateScope;saveProject();renderProjectValidation();});
+  scopeLabel.append(scopeSelect);fields.append(scopeLabel);
   for(const [key,labelText] of descriptions){
-    const label=document.createElement('label');label.textContent=labelText;
-    const input=document.createElement('input');input.value=rule[key];input.placeholder='Например: shepherd_branch = helped';
-    input.addEventListener('change',()=>{rule![key]=input.value.trim();saveProject();drawMap();renderProjectValidation();});
-    label.append(input);fields.append(label);
+    fields.append(conditionField(labelText,rule[key],value=>{rule![key]=value;drawMap();renderProjectValidation();}));
   }
   const remove=document.createElement('button');remove.className='danger';remove.textContent='Удалить объект';
   remove.addEventListener('click',()=>{currentMap!.objects=currentMap!.objects.filter(item=>item.id!==object.id);rules=rules.filter(item=>item.objectId!==object.id);selectedObjectId=null;saveProject();renderObjectInspector();drawMap();});
