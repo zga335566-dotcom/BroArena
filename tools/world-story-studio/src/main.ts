@@ -88,6 +88,40 @@ async function boot(): Promise<void> {
   window.addEventListener('resize', resizeCanvas);
   resizeCanvas();
 }
+function syncCharacterEntitiesFromMap():number {
+  if(!currentMap)return 0;
+  let created=0;
+  const actorObjects=currentMap.objects.filter(object=>PROPS[object.type].group==='Персонажи'&&object.type!=='spawn');
+  for(const propType of [...new Set(actorObjects.map(object=>object.type))]){
+    let entity=entityDefinitions.find(item=>item.visual===propType&&(item.kind==='npc'||item.kind==='monster'||item.kind==='player'));
+    if(!entity){
+      const index=entityDefinitions.length+1;
+      entity=createEntityDefinition(index);
+      const baseId=`map_${currentMap.id.replace(/[^a-z0-9]+/g,'_')}_${propType}`;
+      let id=baseId,suffix=2;
+      while(entityDefinitions.some(item=>item.id===id)){id=`${baseId}_${suffix++}`;}
+      entity.id=id;
+      entity.name=PROPS[propType].name;
+      entity.visual=propType;
+      entity.kind=propType==='player'?'player':'monster';
+      entity.behavior=propType==='player'?'idle':'hostile';
+      if(entity.kind!=='npc')delete entity.npcProfile;
+      entityDefinitions.push(entity);
+      created++;
+    }
+    for(const object of actorObjects.filter(item=>item.type===propType)){
+      let rule=rules.find(item=>item.objectId===object.id);
+      if(!rule){
+        rule={objectId:object.id,scope:'character',visibleWhen:'',spawnWhen:'',interactionWhen:'',variantWhen:''};
+        rules.push(rule);
+      }
+      if(!rule.entityId)rule.entityId=entity.id;
+    }
+  }
+  if(created)saveProject();
+  return created;
+}
+
 async function openMap(id: string): Promise<void> {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw new Error('Некорректный ID карты.');
   const hasProject = loadProjectDraft(id);
@@ -97,6 +131,7 @@ async function openMap(id: string): Promise<void> {
     entityDefinitions = [];
     story = createStory(); story.mapId = id; selectedNodeId = story.startNodeId;
   }
+  syncCharacterEntitiesFromMap();
   selectedObjectId = null;
   $('#object-inspector').hidden = true;
   drawMap(); renderObjectInspector(); renderEntityCatalog(); renderProjectValidation(); saveProject();
@@ -189,7 +224,7 @@ function renderPalette():void {
 }
 function renderEntityCatalog():void {
   const host=$('#entity-list');host.replaceChildren();
-  const kinds:[EntityKind,string][]=[['npc','NPC'],['monster','Монстр'],['interactable','Интерактивный объект'],['container','Контейнер'],['decoration','Декорация']];
+  const kinds:[EntityKind,string][]=[['npc','NPC'],['monster','Монстр'],['player','Игрок / протагонист'],['interactable','Интерактивный объект'],['container','Контейнер'],['decoration','Декорация']];
   const behaviors:[EntityBehavior,string][]=[['idle','Без движения'],['patrol','Патрулирует'],['guard','Охраняет'],['hostile','Враждебный'],['vendor','Торговец'],['questgiver','Выдаёт задания'],['passive','Пассивный']];
   for(const entity of entityDefinitions){
     const card=document.createElement('article');card.className='entity-card';
@@ -225,7 +260,7 @@ function renderEntityCatalog():void {
     description.addEventListener('change',()=>{entity.description=description.value;saveProject();});
     const tags=document.createElement('input');tags.value=entity.tags.join(', ');tags.placeholder='Теги через запятую';
     tags.addEventListener('change',()=>{entity.tags=[...new Set(tags.value.split(',').map(tag=>tag.trim()).filter(Boolean))];saveProject();});
-    if(entity.kind==='npc'||entity.behavior==='questgiver'){
+    if(entity.kind==='npc'||entity.kind==='monster'||entity.kind==='player'||entity.behavior==='questgiver'){
       if(!entity.npcProfile)entity.npcProfile={dialogueLines:[],interactionRadius:2,activeFromHour:0,activeToHour:24,schedule:[]};
       if(!Array.isArray(entity.npcProfile.schedule))entity.npcProfile.schedule=[];
       const profile=entity.npcProfile;
@@ -527,7 +562,7 @@ function renderNodeInspector():void {
   if(node.type==='dialogue'){
     const participantLabel=document.createElement('label');participantLabel.textContent='Персонажи сцены (Ctrl / Shift для выбора нескольких)';
     const participantSelect=document.createElement('select');participantSelect.multiple=true;participantSelect.size=4;
-    const npcs=entityDefinitions.filter(item=>item.kind==='npc'||item.behavior==='questgiver');
+    const npcs=entityDefinitions.filter(item=>item.kind==='npc'||item.kind==='monster'||item.kind==='player'||item.behavior==='questgiver');
     for(const entity of npcs){const option=document.createElement('option');option.value=entity.id;option.textContent=entityLabel(entity);option.selected=(node.participantEntityIds??(node.speakerEntityId?[node.speakerEntityId]:[])).includes(entity.id);participantSelect.append(option);}
     participantSelect.addEventListener('change',()=>{
       node.participantEntityIds=[...participantSelect.selectedOptions].map(option=>option.value);
@@ -777,6 +812,7 @@ function bindUi():void {
   $('#add-node').addEventListener('click',addNode);
   $('#add-variable').addEventListener('click',addVariable);
   $('#add-entity').addEventListener('click',addEntity);
+  $('#sync-map-characters').addEventListener('click',()=>{const count=syncCharacterEntitiesFromMap();renderEntityCatalog();renderProjectValidation();setStatus(count?`Импортировано шаблонов персонажей: ${count}.`:'Новых персонажей для импорта нет.');});
   $('#validate-story').addEventListener('click',validateStoryUi);
   $('#new-story').addEventListener('click',()=>{if(!confirm('Создать новую историю? Текущий проект останется сохранённым.'))return;story=createStory();story.mapId=currentMap?.id??'';selectedNodeId=story.startNodeId;saveProject();renderStory();});
   $('#export-project').addEventListener('click',exportProject);
