@@ -112,9 +112,3 @@ NPC profiles now include an optional daily schedule. Each schedule entry has a s
 Legacy NPC profiles are upgraded in memory with an empty schedule when opened. Schedule data is preserved in the studio project and exported bundle.
 
 Runtime boundary: this schedule is authoring data only. It does not currently move NPCs, change AI state, or run a world clock in Phaser/Go. Before live use, the shared content schema must define map identity, time-zone/world-clock semantics, offline simulation behavior, schedule transitions, pathfinding, and server-authoritative execution. No live server content was changed by this editor work.
-
-## Dialogue speaker binding
-
-Dialogue story nodes now support an optional `speakerEntityId` reference to an NPC/questgiver entity definition. The node inspector provides a speaker selector, and the story preview displays the selected NPC's current name. Project validation reports missing references and references to non-NPC entity kinds. This keeps character identity separate from dialogue text and allows one NPC definition to speak in multiple story nodes.
-
-This is still authoring/preview functionality. The exported story contains the speaker ID, but Phaser/Go runtime dialogue rendering and live content deployment are not implemented yet.
