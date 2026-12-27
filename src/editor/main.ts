@@ -253,14 +253,14 @@ function syncForm(): void {
 
 function updatePlayLink(): void {
   if (!map) return;
-  playNode.href = `/?map=${encodeURIComponent(map.id)}`;
+  playNode.href = `/?map=${encodeURIComponent(map.id)}&preview=1`;
 }
 
 async function playCurrentMap(): Promise<void> {
   const saved = await saveMap();
   if (!saved || !map) return;
   rememberActiveMap(map.id);
-  window.location.href = `/?map=${encodeURIComponent(map.id)}`;
+  window.location.href = `/?map=${encodeURIComponent(map.id)}&preview=1`;
 }
 
 function resizeCanvas(): void {
