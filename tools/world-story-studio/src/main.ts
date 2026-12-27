@@ -23,6 +23,7 @@ const $ = <T extends HTMLElement>(selector: string) => {
 let tool: Tool = 'select';
 let selectedProp: PropType = 'goblin';
 let selectedObjectId: string | null = null;
+let pendingEntityId: string | null = null;
 let selectedNodeId = '';
 let previewNodeId: string | null = null;
 let previewValues: Record<string, boolean | number | string> = {};
@@ -163,6 +164,7 @@ function placeAt(x:number,y:number):void {
     if(def.unique && currentMap.objects.some(item=>item.type===selectedProp)) return;
     const object:MapObject={id:`obj-${crypto.randomUUID()}`,type:selectedProp,x,y};
     currentMap.objects.push(object);selectedObjectId=object.id;
+    if(pendingEntityId){rules.push({objectId:object.id,entityId:pendingEntityId,scope:'character',visibleWhen:'',spawnWhen:'',interactionWhen:'',variantWhen:''});pendingEntityId=null;}
   } else {
     selectedObjectId=[...currentMap.objects].reverse().find(item=>item.x===x&&item.y===y)?.id??null;
   }
@@ -209,6 +211,11 @@ function renderEntityCatalog():void {
     for(const [value,label] of behaviors){const option=document.createElement('option');option.value=value;option.textContent=label;behavior.append(option);}
     behavior.value=entity.behavior;behavior.addEventListener('change',()=>{entity.behavior=behavior.value as EntityBehavior;saveProject();});
     settings.append(kind,visual,behavior);
+    const place=document.createElement('button');place.textContent='Разместить на карте';place.addEventListener('click',()=>{
+      selectedProp=entity.visual;pendingEntityId=entity.id;tool='place';
+      document.querySelectorAll('[data-tool]').forEach(node=>node.classList.toggle('active',(node as HTMLElement).dataset.tool==='place'));
+      setMode('world');renderPalette();setStatus(`Выбрана сущность «${entity.name}». Щёлкните по карте, чтобы разместить.`);
+    });
     const description=document.createElement('textarea');description.value=entity.description;description.placeholder='Описание и заметки для автора';description.rows=2;
     description.addEventListener('change',()=>{entity.description=description.value;saveProject();});
     const tags=document.createElement('input');tags.value=entity.tags.join(', ');tags.placeholder='Теги через запятую';
@@ -221,7 +228,7 @@ function renderEntityCatalog():void {
       for(const rule of rules)if(rule.entityId===entity.id)delete rule.entityId;
       saveProject();renderEntityCatalog();renderObjectInspector();renderProjectValidation();
     });
-    card.append(identity,settings,description,tags,remove);host.append(card);
+    card.append(identity,settings,place,description,tags,remove);host.append(card);
   }
 }
 function addEntity():void {
@@ -255,7 +262,7 @@ function renderObjectInspector():void {
   scopeSelect.addEventListener('change',()=>{rule!.scope=scopeSelect.value as StateScope;saveProject();renderProjectValidation();});
   scopeLabel.append(scopeSelect);fields.append(scopeLabel);
   for(const [key,labelText] of descriptions){
-    fields.append(conditionField(labelText,rule[key],value=>{rule![key]=value;drawMap();renderProjectValidation();}));
+    fields.append(conditionField(labelText,rule[key],value=>{rule![key]=value;saveProject();drawMap();renderProjectValidation();}));
   }
   const remove=document.createElement('button');remove.className='danger';remove.textContent='Удалить объект';
   remove.addEventListener('click',()=>{currentMap!.objects=currentMap!.objects.filter(item=>item.id!==object.id);rules=rules.filter(item=>item.objectId!==object.id);selectedObjectId=null;saveProject();renderObjectInspector();drawMap();});
