@@ -8,11 +8,12 @@ import {
 } from '../../../src/game/maps';
 import { createStory, validateStory, type StoryDefinition, type StoryNode, type StoryNodeType, type StoryVariable, type StoryValueType, type StateScope } from './model';
 import { parseCondition, evaluateCondition } from './conditions';
+import { createEntityDefinition, validateEntityDefinitions, entityLabel, type EntityDefinition, type EntityKind, type EntityBehavior } from './entities';
 
 type Mode = 'world' | 'story';
 type Tool = 'select' | 'place' | 'erase';
-interface PlacementRule { objectId: string; scope: StateScope; visibleWhen: string; spawnWhen: string; interactionWhen: string; variantWhen: string; }
-interface StudioProject { schemaVersion: 1; mapId: string; map: LocationMap; story: StoryDefinition; placementRules: PlacementRule[]; }
+interface PlacementRule { objectId: string; entityId?: string; scope: StateScope; visibleWhen: string; spawnWhen: string; interactionWhen: string; variantWhen: string; }
+interface StudioProject { schemaVersion: 1; mapId: string; map: LocationMap; story: StoryDefinition; placementRules: PlacementRule[]; entityDefinitions: EntityDefinition[]; }
 const STORAGE = 'broarena-world-story-studio:project:v1';
 const $ = <T extends HTMLElement>(selector: string) => {
   const element = document.querySelector<T>(selector);
@@ -28,6 +29,7 @@ let previewValues: Record<string, boolean | number | string> = {};
 let currentMap: LocationMap | null = null;
 let story = createStory();
 let rules: PlacementRule[] = [];
+let entityDefinitions: EntityDefinition[] = [];
 let maps: Awaited<ReturnType<typeof fetchMapIndex>>['maps'] = [];
 let zoom = 2.5, panX = 28, panY = 28, panning = false;
 let pointerStart = {x:0,y:0};
@@ -38,7 +40,7 @@ const images = new Map<string, HTMLImageElement>();
 
 function saveProject(): void {
   if (!currentMap) return;
-  const project: StudioProject = { schemaVersion: 1, mapId: currentMap.id, map: currentMap, story, placementRules: rules };
+  const project: StudioProject = { schemaVersion: 1, mapId: currentMap.id, map: currentMap, story, placementRules: rules, entityDefinitions };
   localStorage.setItem(STORAGE, JSON.stringify(project));
   writeDraft(currentMap);
   $('#draft-status').textContent = 'Черновик сохранён локально';
@@ -52,6 +54,7 @@ function loadProjectDraft(mapId: string): boolean {
     currentMap = project.map;
     story = project.story;
     rules = project.placementRules;
+    entityDefinitions = Array.isArray(project.entityDefinitions) ? project.entityDefinitions : [];
     selectedNodeId = story.startNodeId;
     return true;
   } catch { return false; }
@@ -90,11 +93,12 @@ async function openMap(id: string): Promise<void> {
   if (!hasProject) {
     currentMap = readDraft(id) ?? await fetchLocationMap(id);
     rules = [];
+    entityDefinitions = [];
     story = createStory(); story.mapId = id; selectedNodeId = story.startNodeId;
   }
   selectedObjectId = null;
   $('#object-inspector').hidden = true;
-  drawMap(); renderObjectInspector(); renderProjectValidation(); saveProject();
+  drawMap(); renderObjectInspector(); renderEntityCatalog(); renderProjectValidation(); saveProject();
 }
 function resizeCanvas(): void {
   const rect = canvas.getBoundingClientRect();
@@ -176,6 +180,56 @@ function renderPalette():void {
     palette.append(button);
   }
 }
+function renderEntityCatalog():void {
+  const host=$('#entity-list');host.replaceChildren();
+  const kinds:[EntityKind,string][]=[['npc','NPC'],['monster','Монстр'],['interactable','Интерактивный объект'],['container','Контейнер'],['decoration','Декорация']];
+  const behaviors:[EntityBehavior,string][]=[['idle','Без движения'],['patrol','Патрулирует'],['guard','Охраняет'],['hostile','Враждебный'],['vendor','Торговец'],['questgiver','Выдаёт задания'],['passive','Пассивный']];
+  for(const entity of entityDefinitions){
+    const card=document.createElement('article');card.className='entity-card';
+    const identity=document.createElement('div');identity.className='entity-identity';
+    const id=document.createElement('input');id.value=entity.id;id.title='Стабильный ID сущности';
+    id.addEventListener('change',()=>{
+      const next=id.value.trim();
+      if(!/^[a-z][a-z0-9_]{1,63}$/.test(next)||entityDefinitions.some(item=>item!==entity&&item.id===next)){id.value=entity.id;return;}
+      const previous=entity.id;entity.id=next;
+      for(const rule of rules)if(rule.entityId===previous)rule.entityId=next;
+      saveProject();renderEntityCatalog();renderObjectInspector();
+    });
+    const name=document.createElement('input');name.value=entity.name;name.placeholder='Название сущности';
+    name.addEventListener('change',()=>{entity.name=name.value.trim();saveProject();renderEntityCatalog();renderObjectInspector();});
+    identity.append(id,name);
+    const settings=document.createElement('div');settings.className='entity-settings';
+    const kind=document.createElement('select');
+    for(const [value,label] of kinds){const option=document.createElement('option');option.value=value;option.textContent=label;kind.append(option);}
+    kind.value=entity.kind;kind.addEventListener('change',()=>{entity.kind=kind.value as EntityKind;saveProject();});
+    const visual=document.createElement('select');
+    for(const prop of PROP_LIST){const option=document.createElement('option');option.value=prop.type;option.textContent=prop.name;visual.append(option);}
+    visual.value=entity.visual;visual.addEventListener('change',()=>{entity.visual=visual.value as PropType;saveProject();renderObjectInspector();renderProjectValidation();});
+    const behavior=document.createElement('select');
+    for(const [value,label] of behaviors){const option=document.createElement('option');option.value=value;option.textContent=label;behavior.append(option);}
+    behavior.value=entity.behavior;behavior.addEventListener('change',()=>{entity.behavior=behavior.value as EntityBehavior;saveProject();});
+    settings.append(kind,visual,behavior);
+    const description=document.createElement('textarea');description.value=entity.description;description.placeholder='Описание и заметки для автора';description.rows=2;
+    description.addEventListener('change',()=>{entity.description=description.value;saveProject();});
+    const tags=document.createElement('input');tags.value=entity.tags.join(', ');tags.placeholder='Теги через запятую';
+    tags.addEventListener('change',()=>{entity.tags=[...new Set(tags.value.split(',').map(tag=>tag.trim()).filter(Boolean))];saveProject();});
+    const remove=document.createElement('button');remove.className='danger';remove.textContent='Удалить сущность';
+    remove.addEventListener('click',()=>{
+      const used=rules.some(rule=>rule.entityId===entity.id);
+      if(used&&!confirm('Сущность назначена объектам карты. Удалить её и снять все связи?'))return;
+      entityDefinitions=entityDefinitions.filter(item=>item!==entity);
+      for(const rule of rules)if(rule.entityId===entity.id)delete rule.entityId;
+      saveProject();renderEntityCatalog();renderObjectInspector();renderProjectValidation();
+    });
+    card.append(identity,settings,description,tags,remove);host.append(card);
+  }
+}
+function addEntity():void {
+  let index=entityDefinitions.length+1;
+  let entity=createEntityDefinition(index);
+  while(entityDefinitions.some(item=>item.id===entity.id)){index++;entity=createEntityDefinition(index);}
+  entityDefinitions.push(entity);saveProject();renderEntityCatalog();
+}
 function renderObjectInspector():void {
   const section=$('#object-inspector');const fields=$('#object-fields');fields.replaceChildren();
   const object=currentMap?.objects.find(item=>item.id===selectedObjectId);
@@ -186,6 +240,13 @@ function renderObjectInspector():void {
   if(!rule){rule={objectId:object.id,scope:'character',visibleWhen:'',spawnWhen:'',interactionWhen:'',variantWhen:''};rules.push(rule);}
   const descriptions:[ 'visibleWhen' | 'spawnWhen' | 'interactionWhen' | 'variantWhen',string][]=[
     ['visibleWhen','Показывать, если (условие)'],['spawnWhen','Создавать, если (условие)'],['interactionWhen','Разрешить взаимодействие, если'],['variantWhen','Вариант внешнего вида, если']];
+  const entityLabelElement=document.createElement('label');entityLabelElement.textContent='Шаблон сущности';
+  const entitySelect=document.createElement('select');
+  const noEntity=document.createElement('option');noEntity.value='';noEntity.textContent='Не связан с каталогом';entitySelect.append(noEntity);
+  for(const entity of entityDefinitions.filter(item=>item.visual===object.type)){const option=document.createElement('option');option.value=entity.id;option.textContent=entityLabel(entity);entitySelect.append(option);}
+  entitySelect.value=rule.entityId??'';
+  entitySelect.addEventListener('change',()=>{rule!.entityId=entitySelect.value||undefined;saveProject();renderProjectValidation();});
+  entityLabelElement.append(entitySelect);fields.append(entityLabelElement);
   const scopeLabel=document.createElement('label');scopeLabel.textContent='Область действия состояния';
   const scopeSelect=document.createElement('select');
   const scopeOptions:[StateScope,string][]=[['character','Персонально для персонажа'],['party_instance','Для экземпляра группы'],['world','Глобально для мира']];
@@ -207,6 +268,7 @@ function setMode(next:Mode):void {
   $('#workspace-title').textContent=next==='world'?'Редактор мира':'Редактор историй';
   document.querySelectorAll('[data-mode]').forEach(node=>node.classList.toggle('active',(node as HTMLElement).dataset.mode===next));
   if(next==='story'){renderVariables();renderStory();}
+  if(next==='world')renderEntityCatalog();
 }
 function graphNodePosition(node: StoryNode, index: number): {x:number;y:number} {
   if (!node.position) node.position = { x: 36 + (index % 3) * 285, y: 36 + Math.floor(index / 3) * 190 };
@@ -440,10 +502,15 @@ function validateStoryUi():void {
 }
 function collectProjectErrors():string[] {
   const items:string[]=[];
+  items.push(...validateEntityDefinitions(entityDefinitions));
   if(!currentMap){items.push('Карта не загружена.');return items;}
   const ids=new Set(currentMap.objects.map(item=>item.id));
   for(const rule of rules){
     if(!ids.has(rule.objectId))items.push(`Правило ссылается на отсутствующий объект ${rule.objectId}.`);
+    const linkedObject=currentMap.objects.find(item=>item.id===rule.objectId);
+    const linkedEntity=rule.entityId?entityDefinitions.find(item=>item.id===rule.entityId):undefined;
+    if(rule.entityId&&!linkedEntity)items.push(`Объект ${rule.objectId} ссылается на отсутствующую сущность ${rule.entityId}.`);
+    else if(linkedEntity&&linkedObject&&linkedEntity.visual!==linkedObject.type)items.push(`Сущность ${linkedEntity.id} использует визуальный тип ${linkedEntity.visual}, несовместимый с объектом ${linkedObject.type}.`);
     for(const value of [rule.visibleWhen,rule.spawnWhen,rule.interactionWhen,rule.variantWhen]){
       const parsed=parseCondition(value,story.variables??[]);
       if(parsed.error)items.push(`Объект ${rule.objectId}: ${parsed.error}`);
@@ -471,7 +538,7 @@ function exportProject():void {
     setStatus('Экспорт остановлен: исправьте ошибки проверки проекта.');
     return;
   }
-  const bundle:StudioProject={schemaVersion:1,mapId:currentMap.id,map:currentMap,story,placementRules:rules};
+  const bundle:StudioProject={schemaVersion:1,mapId:currentMap.id,map:currentMap,story,placementRules:rules,entityDefinitions};
   const blob=new Blob([JSON.stringify(bundle,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const link=document.createElement('a');
   link.href=url;link.download=`${currentMap.id}-world-story.bundle.json`;link.click();URL.revokeObjectURL(url);
@@ -500,6 +567,7 @@ function bindUi():void {
   $('#story-category').addEventListener('change',event=>{story.category=(event.target as HTMLSelectElement).value as StoryDefinition['category'];saveProject();});
   $('#add-node').addEventListener('click',addNode);
   $('#add-variable').addEventListener('click',addVariable);
+  $('#add-entity').addEventListener('click',addEntity);
   $('#validate-story').addEventListener('click',validateStoryUi);
   $('#new-story').addEventListener('click',()=>{if(!confirm('Создать новую историю? Текущий проект останется сохранённым.'))return;story=createStory();story.mapId=currentMap?.id??'';selectedNodeId=story.startNodeId;saveProject();renderStory();});
   $('#export-project').addEventListener('click',exportProject);
