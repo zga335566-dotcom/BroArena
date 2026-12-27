@@ -1,162 +1,305 @@
 import './studio.css';
+import { ASSET_ROOT } from '../../../src/game/assets';
+import { PROPS, PROP_LIST, TILE, type PropType } from '../../../src/game/props';
+import {
+  fetchMapIndex, fetchLocationMap, readDraft, writeDraft, clearDraft,
+  floorKey, forestFloorKey, isForestMap, isWall, wallKey,
+  type LocationMap, type MapObject,
+} from '../../../src/game/maps';
 import { createStory, validateStory, type StoryDefinition, type StoryNode, type StoryNodeType } from './model';
 
-const STORAGE_KEY = 'broarena-world-story-studio:draft:v1';
+type Mode = 'world' | 'story';
+type Tool = 'select' | 'place' | 'erase';
+interface PlacementRule { objectId: string; visibleWhen: string; spawnWhen: string; interactionWhen: string; variantWhen: string; }
+interface StudioProject { schemaVersion: 1; mapId: string; map: LocationMap; story: StoryDefinition; placementRules: PlacementRule[]; }
+const STORAGE = 'broarena-world-story-studio:project:v1';
 const $ = <T extends HTMLElement>(selector: string) => {
-  const node = document.querySelector<T>(selector);
-  if (!node) throw new Error(`Не найден элемент интерфейса: ${selector}`);
-  return node;
+  const element = document.querySelector<T>(selector);
+  if (!element) throw new Error(`Не найден элемент: ${selector}`);
+  return element;
 };
-let story = loadDraft();
-let selectedNodeId = story.startNodeId;
-const nodeList = $('#node-list');
-const flow = $('#story-flow');
-const inspector = $('#node-inspector');
-const validation = $('#validation-list');
+let mode: Mode = 'world';
+let tool: Tool = 'select';
+let selectedProp: PropType = 'goblin';
+let selectedObjectId: string | null = null;
+let selectedNodeId = '';
+let currentMap: LocationMap | null = null;
+let story = createStory();
+let rules: PlacementRule[] = [];
+let maps: Awaited<ReturnType<typeof fetchMapIndex>>['maps'] = [];
+let zoom = 2.5, panX = 28, panY = 28, panning = false;
+let pointerStart = {x:0,y:0};
+const canvas = $('#world-canvas') as HTMLCanvasElement;
+const ctx = canvas.getContext('2d');
+if (!ctx) throw new Error('Canvas 2D недоступен.');
+const images = new Map<string, HTMLImageElement>();
+const root = $('#studio-root');
 
-function loadDraft(): StoryDefinition {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw) as StoryDefinition;
-  } catch { /* corrupted drafts are ignored; the starter template remains available */ }
-  return createStory();
-}
-function persist(): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(story));
+function saveProject(): void {
+  if (!currentMap) return;
+  const project: StudioProject = { schemaVersion: 1, mapId: currentMap.id, map: currentMap, story, placementRules: rules };
+  localStorage.setItem(STORAGE, JSON.stringify(project));
+  writeDraft(currentMap);
   $('#draft-status').textContent = 'Черновик сохранён локально';
-  $('#active-story-label').textContent = story.title;
 }
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = ''): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  return node;
-}
-function render(): void {
-  $('#story-title').setAttribute('value', story.title);
-  ($('#story-title') as HTMLInputElement).value = story.title;
-  ($('#story-id') as HTMLInputElement).value = story.id;
-  ($('#story-category') as HTMLSelectElement).value = story.category;
-  nodeList.replaceChildren();
-  flow.replaceChildren();
-  for (const node of story.nodes) {
-    const button = el('button', `${node.title} · ${node.type}`);
-    button.className = node.id === selectedNodeId ? 'selected' : '';
-    button.addEventListener('click', () => { selectedNodeId = node.id; render(); });
-    nodeList.append(button);
-    const card = el('article');
-    card.className = `flow-node ${node.id === selectedNodeId ? 'selected' : ''}`;
-    card.append(el('strong', node.title), el('small', node.id), el('span', `${node.transitions.length} переход(ов)`));
-    card.addEventListener('click', () => { selectedNodeId = node.id; render(); });
-    flow.append(card);
-  }
-  renderInspector();
-  persist();
-}
-function renderInspector(): void {
-  const node = story.nodes.find(item => item.id === selectedNodeId);
-  inspector.replaceChildren();
-  if (!node) return;
-  const title = el('label', 'Название узла');
-  const titleInput = el('input'); titleInput.value = node.title;
-  titleInput.addEventListener('input', () => { node.title = titleInput.value; persist(); renderListsOnly(); });
-  title.append(titleInput);
-  const typeLabel = el('label', 'Тип узла');
-  const typeSelect = el('select');
-  const types: StoryNodeType[] = ['start','dialogue','choice','condition','event','interaction','investigation','combat','reward','journal','end'];
-  for (const type of types) { const option = el('option', type); option.value = type; typeSelect.append(option); }
-  typeSelect.value = node.type;
-  typeSelect.addEventListener('change', () => { node.type = typeSelect.value as StoryNodeType; if (node.type === 'end') node.transitions = []; persist(); render(); });
-  typeLabel.append(typeSelect);
-  inspector.append(title, typeLabel);
-  if (['dialogue','journal','end'].includes(node.type)) {
-    const textLabel = el('label', node.type === 'journal' ? 'Текст записи дневника' : 'Текст');
-    const textarea = el('textarea'); textarea.rows = 5; textarea.value = node.text ?? '';
-    textarea.addEventListener('input', () => { node.text = textarea.value; persist(); });
-    textLabel.append(textarea); inspector.append(textLabel);
-  }
-  if (node.type !== 'end') {
-    const transitionsTitle = el('h3', 'Переходы');
-    inspector.append(transitionsTitle);
-    for (const edge of node.transitions) {
-      const group = el('div'); group.className = 'transition-row';
-      const label = el('input'); label.value = edge.label; label.placeholder = 'Вариант / действие';
-      label.addEventListener('input', () => { edge.label = label.value; persist(); });
-      const target = el('select');
-      for (const candidate of story.nodes) { const option = el('option', candidate.title); option.value = candidate.id; target.append(option); }
-      target.value = edge.target;
-      target.addEventListener('change', () => { edge.target = target.value; persist(); });
-      group.append(label, target); inspector.append(group);
-    }
-    const addEdge = el('button', 'Добавить переход');
-    addEdge.addEventListener('click', () => {
-      const target = story.nodes.find(item => item.id !== node.id)?.id;
-      if (!target) return;
-      node.transitions.push({ id: `edge-${crypto.randomUUID()}`, label: 'Новый вариант', target });
-      render();
-    });
-    inspector.append(addEdge);
-  }
-  const deleteNode = el('button', 'Удалить узел'); deleteNode.className = 'danger';
-  deleteNode.disabled = node.type === 'start';
-  deleteNode.addEventListener('click', () => {
-    story.nodes = story.nodes.filter(item => item.id !== node.id);
-    for (const item of story.nodes) item.transitions = item.transitions.filter(edge => edge.target !== node.id);
-    selectedNodeId = story.startNodeId; render();
-  });
-  inspector.append(deleteNode);
-}
-function renderListsOnly(): void {
-  nodeList.replaceChildren();
-  flow.replaceChildren();
-  for (const node of story.nodes) {
-    const button = el('button', `${node.title} · ${node.type}`);
-    button.className = node.id === selectedNodeId ? 'selected' : '';
-    button.addEventListener('click', () => { selectedNodeId = node.id; render(); });
-    nodeList.append(button);
-    const card = el('article'); card.className = 'flow-node';
-    card.append(el('strong', node.title), el('small', node.id), el('span', `${node.transitions.length} переход(ов)`));
-    flow.append(card);
-  }
-}
-function addNode(): void {
-  const id = `node-${story.nodes.length + 1}-${Math.random().toString(36).slice(2, 6)}`;
-  const node: StoryNode = { id, type: 'dialogue', title: 'Новый диалог', text: '', transitions: [] };
-  story.nodes.push(node); selectedNodeId = id; render();
-}
-function validate(): void {
-  const errors = validateStory(story);
-  validation.replaceChildren();
-  if (!errors.length) validation.append(el('li', 'Базовая проверка пройдена. Перед production всё равно потребуется повторная серверная валидация.'));
-  else for (const error of errors) validation.append(el('li', error));
-}
-function exportDraft(): void {
-  const errors = validateStory(story);
-  if (errors.length) { validate(); return; }
-  const blob = new Blob([JSON.stringify(story, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = el('a'); link.href = url; link.download = `${story.id}.story.json`; link.click();
-  URL.revokeObjectURL(url);
-}
-async function loadMaps(): Promise<void> {
-  const select = $('#map-select') as HTMLSelectElement;
+function loadProjectDraft(mapId: string): boolean {
   try {
-    const response = await fetch('/maps/index.json', { cache: 'no-store' });
-    if (!response.ok) throw new Error('Не удалось получить индекс карт.');
-    const data = await response.json() as { maps?: { id: string; name: string }[] };
-    select.replaceChildren();
-    for (const map of data.maps ?? []) { const option = el('option', map.name); option.value = map.id; select.append(option); }
-    select.value = story.mapId;
-    select.addEventListener('change', () => { story.mapId = select.value; persist(); });
-  } catch {
-    select.replaceChildren(el('option', 'Каталог карт недоступен')); select.disabled = true;
+    const raw = localStorage.getItem(STORAGE);
+    if (!raw) return false;
+    const project = JSON.parse(raw) as StudioProject;
+    if (project.schemaVersion !== 1 || project.mapId !== mapId || !Array.isArray(project.placementRules)) return false;
+    currentMap = project.map;
+    story = project.story;
+    rules = project.placementRules;
+    selectedNodeId = story.startNodeId;
+    return true;
+  } catch { return false; }
+}
+function imageFor(key: string): HTMLImageElement {
+  let image = images.get(key);
+  if (!image) {
+    image = new Image();
+    image.src = `${ASSET_ROOT}/${key}.png`;
+    image.onload = drawMap;
+    images.set(key, image);
+  }
+  return image;
+}
+async function boot(): Promise<void> {
+  const index = await fetchMapIndex();
+  maps = index.maps;
+  const select = $('#map-select') as HTMLSelectElement;
+  select.replaceChildren();
+  for (const entry of maps) {
+    const option = document.createElement('option');
+    option.value = entry.id; option.textContent = entry.name; select.append(option);
+  }
+  const initial = new URLSearchParams(location.search).get('map') ?? index.default;
+  select.value = maps.some(item => item.id === initial) ? initial : index.default;
+  select.addEventListener('change', () => void openMap(select.value));
+  renderPalette();
+  bindUi();
+  await openMap(select.value);
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+}
+async function openMap(id: string): Promise<void> {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw new Error('Некорректный ID карты.');
+  const hasProject = loadProjectDraft(id);
+  if (!hasProject) {
+    currentMap = readDraft(id) ?? await fetchLocationMap(id);
+    rules = [];
+    story = createStory(); story.mapId = id; selectedNodeId = story.startNodeId;
+  }
+  selectedObjectId = null;
+  $('#object-inspector').hidden = true;
+  drawMap(); renderObjectInspector(); renderProjectValidation(); saveProject();
+}
+function resizeCanvas(): void {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  canvas.width = Math.max(1, Math.floor(rect.width*dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height*dpr));
+  drawMap();
+}
+function drawMap(): void {
+  if (!currentMap) return;
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  ctx!.setTransform(dpr,0,0,dpr,0,0);
+  ctx!.imageSmoothingEnabled = false;
+  const rect = canvas.getBoundingClientRect();
+  ctx!.fillStyle = '#100d0a'; ctx!.fillRect(0,0,rect.width,rect.height);
+  ctx!.save(); ctx!.translate(panX,panY); ctx!.scale(zoom,zoom);
+  for(let y=0;y<currentMap.height;y++) for(let x=0;x<currentMap.width;x++){
+    const key = isWall(currentMap,x,y) ? wallKey(currentMap,x,y) : isForestMap(currentMap) ? forestFloorKey(currentMap,x,y) : floorKey(x,y);
+    const img=imageFor(key); if(img.complete && img.naturalWidth) ctx!.drawImage(img,x*TILE,y*TILE,TILE,TILE);
+  }
+  for(const object of [...currentMap.objects].sort((a,b)=>a.y-b.y)){
+    const def=PROPS[object.type]; const img=imageFor(def.texture);
+    if(img.complete && img.naturalWidth){
+      const w=img.width*def.scale,h=img.height*def.scale;
+      ctx!.drawImage(img,object.x*TILE+TILE/2-w/2,object.y*TILE+TILE/2+def.offsetY-h/2,w,h);
+    }
+    const rule=rules.find(item=>item.objectId===object.id);
+    if(rule?.visibleWhen || rule?.spawnWhen || rule?.interactionWhen || rule?.variantWhen){
+      ctx!.strokeStyle='#d6a65d';ctx!.lineWidth=1/zoom;ctx!.strokeRect(object.x*TILE+1,object.y*TILE+1,TILE-2,TILE-2);
+    }
+    if(object.id===selectedObjectId){ctx!.strokeStyle='#8bd17c';ctx!.lineWidth=1.5/zoom;ctx!.strokeRect(object.x*TILE,object.y*TILE,TILE,TILE);}
+  }
+  if($('#show-grid').checked){
+    ctx!.strokeStyle='rgba(240,220,195,.17)';ctx!.lineWidth=.5/zoom;
+    for(let x=0;x<=currentMap.width;x++){ctx!.beginPath();ctx!.moveTo(x*TILE,0);ctx!.lineTo(x*TILE,currentMap.height*TILE);ctx!.stroke();}
+    for(let y=0;y<=currentMap.height;y++){ctx!.beginPath();ctx!.moveTo(0,y*TILE);ctx!.lineTo(currentMap.width*TILE,y*TILE);ctx!.stroke();}
+  }
+  ctx!.restore();
+}
+function cellAt(event: PointerEvent): {x:number;y:number}|null {
+  if(!currentMap)return null;
+  const rect=canvas.getBoundingClientRect();
+  const x=Math.floor((event.clientX-rect.left-panX)/zoom/TILE);
+  const y=Math.floor((event.clientY-rect.top-panY)/zoom/TILE);
+  return x>=0&&y>=0&&x<currentMap.width&&y<currentMap.height?{x,y}:null;
+}
+function placeAt(x:number,y:number):void {
+  if(!currentMap)return;
+  if(tool==='erase'){
+    const object=[...currentMap.objects].reverse().find(item=>item.x===x&&item.y===y);
+    if(object){currentMap.objects=currentMap.objects.filter(item=>item.id!==object.id);rules=rules.filter(rule=>rule.objectId!==object.id);selectedObjectId=null;}
+  } else if(tool==='place'){
+    const def=PROPS[selectedProp];
+    if(def.unique && currentMap.objects.some(item=>item.type===selectedProp)) return;
+    const object:MapObject={id:`obj-${crypto.randomUUID()}`,type:selectedProp,x,y};
+    currentMap.objects.push(object);selectedObjectId=object.id;
+  } else {
+    selectedObjectId=[...currentMap.objects].reverse().find(item=>item.x===x&&item.y===y)?.id??null;
+  }
+  saveProject();renderObjectInspector();drawMap();renderProjectValidation();
+}
+function renderPalette():void {
+  const palette=$('#palette');palette.replaceChildren();
+  let group='';
+  for(const prop of PROP_LIST){
+    if(prop.group!==group){group=prop.group;const heading=document.createElement('p');heading.className='palette-group';heading.textContent=group;palette.append(heading);}
+    const button=document.createElement('button');button.className='palette-item';button.classList.toggle('active',prop.type===selectedProp);
+    const img=document.createElement('img');img.src=`${ASSET_ROOT}/${prop.texture}.png`;img.alt='';
+    const label=document.createElement('span');label.textContent=prop.name;button.append(img,label);
+    button.addEventListener('click',()=>{selectedProp=prop.type;tool='place';document.querySelectorAll('[data-tool]').forEach(node=>node.classList.toggle('active',(node as HTMLElement).dataset.tool==='place'));renderPalette();});
+    palette.append(button);
   }
 }
-$('#story-title').addEventListener('input', event => { story.title = (event.target as HTMLInputElement).value; persist(); });
-$('#story-id').addEventListener('change', event => { story.id = (event.target as HTMLInputElement).value; persist(); });
-$('#story-category').addEventListener('change', event => { story.category = (event.target as HTMLSelectElement).value as StoryDefinition['category']; persist(); });
-$('#add-node').addEventListener('click', addNode);
-$('#validate-story').addEventListener('click', validate);
-$('#export-story').addEventListener('click', exportDraft);
-$('#new-story').addEventListener('click', () => { if (!confirm('Создать новую историю? Текущий черновик будет заменён.')) return; story = createStory(); selectedNodeId = story.startNodeId; render(); });
-void loadMaps();
-render();
+function renderObjectInspector():void {
+  const section=$('#object-inspector');const fields=$('#object-fields');fields.replaceChildren();
+  const object=currentMap?.objects.find(item=>item.id===selectedObjectId);
+  if(!object){section.hidden=true;return;}
+  section.hidden=false;
+  const title=document.createElement('p');title.textContent=`${PROPS[object.type].name} · ${object.x}, ${object.y}`;fields.append(title);
+  let rule=rules.find(item=>item.objectId===object.id);
+  if(!rule){rule={objectId:object.id,visibleWhen:'',spawnWhen:'',interactionWhen:'',variantWhen:''};rules.push(rule);}
+  const descriptions:[keyof Omit<PlacementRule,'objectId'>,string][]=[
+    ['visibleWhen','Показывать, если (условие)'],['spawnWhen','Создавать, если (условие)'],['interactionWhen','Разрешить взаимодействие, если'],['variantWhen','Вариант внешнего вида, если']];
+  for(const [key,labelText] of descriptions){
+    const label=document.createElement('label');label.textContent=labelText;
+    const input=document.createElement('input');input.value=rule[key];input.placeholder='Например: shepherd_branch = helped';
+    input.addEventListener('change',()=>{rule![key]=input.value.trim();saveProject();drawMap();renderProjectValidation();});
+    label.append(input);fields.append(label);
+  }
+  const remove=document.createElement('button');remove.className='danger';remove.textContent='Удалить объект';
+  remove.addEventListener('click',()=>{currentMap!.objects=currentMap!.objects.filter(item=>item.id!==object.id);rules=rules.filter(item=>item.objectId!==object.id);selectedObjectId=null;saveProject();renderObjectInspector();drawMap();});
+  fields.append(remove);
+}
+function setMode(next:Mode):void {
+  mode=next;
+  $('#world-tools').hidden=next!=='world';$('#story-tools').hidden=next!=='story';
+  $('#world-workspace').hidden=next!=='world';$('#story-workspace').hidden=next!=='story';
+  $('#object-inspector').hidden=next!=='world'||!selectedObjectId;
+  $('#workspace-title').textContent=next==='world'?'Редактор мира':'Редактор историй';
+  document.querySelectorAll('[data-mode]').forEach(node=>node.classList.toggle('active',(node as HTMLElement).dataset.mode===next));
+  if(next==='story')renderStory();
+}
+function renderStory():void {
+  ($('#story-title') as HTMLInputElement).value=story.title;
+  ($('#story-id') as HTMLInputElement).value=story.id;
+  ($('#story-category') as HTMLSelectElement).value=story.category;
+  const list=$('#node-list'),flow=$('#story-flow');list.replaceChildren();flow.replaceChildren();
+  for(const node of story.nodes){
+    const button=document.createElement('button');button.textContent=`${node.title} · ${node.type}`;button.classList.toggle('selected',node.id===selectedNodeId);
+    button.addEventListener('click',()=>{selectedNodeId=node.id;renderStory();});list.append(button);
+    const card=document.createElement('button');card.className='flow-node';card.classList.toggle('selected',node.id===selectedNodeId);
+    const heading=document.createElement('strong');heading.textContent=node.title;
+    const meta=document.createElement('small');meta.textContent=`${node.id} · ${node.transitions.length} переходов`;
+    card.append(heading,meta);card.addEventListener('click',()=>{selectedNodeId=node.id;renderStory();});flow.append(card);
+  }
+  renderNodeInspector();
+}
+function renderNodeInspector():void {
+  const host=$('#node-inspector');host.replaceChildren();
+  const node=story.nodes.find(item=>item.id===selectedNodeId);if(!node)return;
+  const addField=(labelText:string,value:string,onChange:(value:string)=>void,tag:'input'|'textarea'='input')=>{
+    const label=document.createElement('label');label.textContent=labelText;
+    const input=document.createElement(tag);input.value=value;
+    input.addEventListener('change',()=>{onChange(input.value);saveProject();});
+    label.append(input);host.append(label);
+  };
+  addField('Название узла',node.title,value=>{node.title=value;renderStory();});
+  const typeLabel=document.createElement('label');typeLabel.textContent='Тип узла';
+  const select=document.createElement('select');
+  const types:StoryNodeType[]=['start','dialogue','choice','condition','event','interaction','investigation','combat','reward','journal','end'];
+  for(const type of types){const option=document.createElement('option');option.value=type;option.textContent=type;select.append(option);}
+  select.value=node.type;select.addEventListener('change',()=>{node.type=select.value as StoryNodeType;if(node.type==='end')node.transitions=[];saveProject();renderStory();});typeLabel.append(select);host.append(typeLabel);
+  if(['dialogue','journal','end'].includes(node.type))addField('Текст / запись дневника',node.text??'',value=>{node.text=value;},'textarea');
+  if(node.type!=='end'){
+    const heading=document.createElement('h3');heading.textContent='Переходы';host.append(heading);
+    for(const edge of node.transitions){
+      const row=document.createElement('div');row.className='transition-row';
+      const label=document.createElement('input');label.value=edge.label;label.placeholder='Название выбора';
+      label.addEventListener('change',()=>{edge.label=label.value;saveProject();});
+      const target=document.createElement('select');
+      for(const candidate of story.nodes){const option=document.createElement('option');option.value=candidate.id;option.textContent=candidate.title;target.append(option);}
+      target.value=edge.target;target.addEventListener('change',()=>{edge.target=target.value;saveProject();});
+      row.append(label,target);host.append(row);
+    }
+    const add=document.createElement('button');add.textContent='Добавить переход';
+    add.addEventListener('click',()=>{const target=story.nodes.find(item=>item.id!==node.id);if(!target)return;node.transitions.push({id:`edge-${crypto.randomUUID()}`,label:'Новый выбор',target:target.id});saveProject();renderStory();});host.append(add);
+  }
+  const remove=document.createElement('button');remove.className='danger';remove.textContent='Удалить узел';remove.disabled=node.type==='start';
+  remove.addEventListener('click',()=>{story.nodes=story.nodes.filter(item=>item.id!==node.id);for(const item of story.nodes)item.transitions=item.transitions.filter(edge=>edge.target!==node.id);selectedNodeId=story.startNodeId;saveProject();renderStory();});host.append(remove);
+}
+function addNode():void {
+  const id=`node-${crypto.randomUUID().slice(0,8)}`;
+  const node:StoryNode={id,type:'dialogue',title:'Новый диалог',text:'',transitions:[]};
+  story.nodes.push(node);selectedNodeId=id;saveProject();renderStory();
+}
+function validateStoryUi():void {
+  const errors=validateStory(story),list=$('#validation-list');list.replaceChildren();
+  for(const message of errors){const li=document.createElement('li');li.textContent=message;list.append(li);}
+  if(!errors.length){const li=document.createElement('li');li.textContent='Граф прошёл базовую проверку достижимости. Серверная проверка ещё не подключена.';list.append(li);}
+}
+function renderProjectValidation():void {
+  const list=$('#project-validation-list');list.replaceChildren();
+  const items:string[]=[];
+  if(!currentMap)items.push('Карта не загружена.');
+  else{
+    const ids=new Set(currentMap.objects.map(item=>item.id));
+    for(const rule of rules)if(!ids.has(rule.objectId))items.push(`Правило ссылается на отсутствующий объект ${rule.objectId}.`);
+    for(const rule of rules)for(const value of [rule.visibleWhen,rule.spawnWhen,rule.interactionWhen,rule.variantWhen])if(value&&!/^[a-zA-Z0-9_. =!()'"-]+$/.test(value))items.push(`Подозрительный символ в условии объекта ${rule.objectId}.`);
+    if(!items.length)items.push(`Карта «${currentMap.name}»: ${currentMap.objects.length} объектов, ${rules.length} объектов с сюжетными правилами.`);
+  }
+  for(const item of items){const li=document.createElement('li');li.textContent=item;list.append(li);}
+}
+function exportProject():void {
+  if(!currentMap)return;
+  const errors=validateStory(story);
+  if(errors.length){validateStoryUi();setStatus('Экспорт остановлен: сначала исправьте ошибки истории.');return;}
+  const bundle:StudioProject={schemaVersion:1,mapId:currentMap.id,map:currentMap,story,placementRules:rules};
+  const blob=new Blob([JSON.stringify(bundle,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);const link=document.createElement('a');
+  link.href=url;link.download=`${currentMap.id}-world-story.bundle.json`;link.click();URL.revokeObjectURL(url);
+  setStatus('Пакет проекта экспортирован. Он ещё не опубликован в игру.');
+}
+function setStatus(message:string):void {$('#draft-status').textContent=message;}
+function bindUi():void {
+  document.querySelectorAll('[data-mode]').forEach(node=>node.addEventListener('click',()=>setMode((node as HTMLElement).dataset.mode as Mode)));
+  document.querySelectorAll('[data-tool]').forEach(node=>node.addEventListener('click',()=>{
+    tool=(node as HTMLElement).dataset.tool as Tool;
+    document.querySelectorAll('[data-tool]').forEach(item=>item.classList.toggle('active',item===node));
+  }));
+  canvas.addEventListener('pointerdown',event=>{
+    canvas.setPointerCapture(event.pointerId);
+    if(event.button===1||event.shiftKey){panning=true;pointerStart={x:event.clientX-panX,y:event.clientY-panY};return;}
+    const cell=cellAt(event);if(cell)placeAt(cell.x,cell.y);
+  });
+  canvas.addEventListener('pointermove',event=>{if(panning){panX=event.clientX-pointerStart.x;panY=event.clientY-pointerStart.y;drawMap();}});
+  canvas.addEventListener('pointerup',()=>{panning=false;});
+  canvas.addEventListener('pointercancel',()=>{panning=false;});
+  canvas.addEventListener('wheel',event=>{event.preventDefault();zoom=Math.min(6,Math.max(1,zoom*(event.deltaY<0?1.12:.89)));drawMap();},{passive:false});
+  $('#show-grid').addEventListener('change',drawMap);
+  $('#story-title').addEventListener('change',event=>{story.title=(event.target as HTMLInputElement).value;saveProject();});
+  $('#story-id').addEventListener('change',event=>{story.id=(event.target as HTMLInputElement).value;saveProject();});
+  $('#story-category').addEventListener('change',event=>{story.category=(event.target as HTMLSelectElement).value as StoryDefinition['category'];saveProject();});
+  $('#add-node').addEventListener('click',addNode);
+  $('#validate-story').addEventListener('click',validateStoryUi);
+  $('#new-story').addEventListener('click',()=>{if(!confirm('Создать новую историю? Текущий проект останется сохранённым.'))return;story=createStory();story.mapId=currentMap?.id??'';selectedNodeId=story.startNodeId;saveProject();renderStory();});
+  $('#export-project').addEventListener('click',exportProject);
+}
+function setStatusSafe():void {setStatus('Черновик сохранён локально');}
+void boot().catch(error=>setStatus(error instanceof Error?error.message:'Не удалось открыть редактор.'));
