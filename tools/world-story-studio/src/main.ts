@@ -23,6 +23,7 @@ let tool: Tool = 'select';
 let selectedProp: PropType = 'goblin';
 let selectedObjectId: string | null = null;
 let selectedNodeId = '';
+let previewNodeId: string | null = null;
 let currentMap: LocationMap | null = null;
 let story = createStory();
 let rules: PlacementRule[] = [];
@@ -313,6 +314,26 @@ function renderNodeInspector():void {
     const add=document.createElement('button');add.textContent='Добавить переход';
     add.addEventListener('click',()=>{const target=story.nodes.find(item=>item.id!==node.id);if(!target)return;node.transitions.push({id:`edge-${crypto.randomUUID()}`,label:'Новый выбор',target:target.id});saveProject();renderStory();});host.append(add);
   }
+  const previewSection=document.createElement('section');previewSection.className='story-preview';
+  const previewHeading=document.createElement('h3');previewHeading.textContent='Предпросмотр прохождения';previewSection.append(previewHeading);
+  const previewButton=document.createElement('button');previewButton.textContent=previewNodeId?'Сбросить тест':'Начать тест с начала';
+  previewButton.addEventListener('click',()=>{previewNodeId=previewNodeId?null:story.startNodeId;renderNodeInspector();});
+  previewSection.append(previewButton);
+  if(previewNodeId){
+    const current=story.nodes.find(item=>item.id===previewNodeId);
+    if(!current){previewNodeId=story.startNodeId;}
+    else{
+      const currentTitle=document.createElement('strong');currentTitle.textContent=current.title;previewSection.append(currentTitle);
+      if(current.text){const paragraph=document.createElement('p');paragraph.textContent=current.text;previewSection.append(paragraph);}
+      if(current.type==='end'){const finished=document.createElement('p');finished.textContent='Конец тестового прохождения.';previewSection.append(finished);}
+      for(const transition of current.transitions){
+        const choice=document.createElement('button');choice.className='preview-choice';choice.textContent=transition.label||'Продолжить';
+        choice.addEventListener('click',()=>{previewNodeId=transition.target;renderNodeInspector();});
+        previewSection.append(choice);
+      }
+    }
+  }
+  host.append(previewSection);
   const remove=document.createElement('button');remove.className='danger';remove.textContent='Удалить узел';remove.disabled=node.type==='start';
   remove.addEventListener('click',()=>{story.nodes=story.nodes.filter(item=>item.id!==node.id);for(const item of story.nodes)item.transitions=item.transitions.filter(edge=>edge.target!==node.id);selectedNodeId=story.startNodeId;saveProject();renderStory();});host.append(remove);
 }
