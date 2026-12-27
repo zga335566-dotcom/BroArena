@@ -29,6 +29,14 @@ export interface StoryTransition {
   effects?: StoryVariableEffect[];
 }
 
+export type DialogueEmotion = 'neutral' | 'happy' | 'sad' | 'angry' | 'worried';
+export interface DialogueLine {
+  id: string;
+  speakerEntityId?: string;
+  text: string;
+  emotion: DialogueEmotion;
+}
+
 export interface StoryNode {
   id: string;
   type: StoryNodeType;
@@ -36,6 +44,7 @@ export interface StoryNode {
   text?: string;
   speakerEntityId?: string;
   participantEntityIds?: string[];
+  dialogueLines?: DialogueLine[];
   transitions: StoryTransition[];
   position?: { x: number; y: number };
 }
