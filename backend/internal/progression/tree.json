@@ -1,0 +1,505 @@
+{
+  "version": "1",
+  "start_node_id": "core",
+  "nodes": [
+    {
+      "id": "core",
+      "name": "Основа",
+      "description": "Основа",
+      "type": "notable",
+      "domain": "combat",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "connections": [
+        "up1",
+        "down1",
+        "mind",
+        "smith"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 0
+      },
+      "requirements": {},
+      "effects": []
+    },
+    {
+      "id": "up1",
+      "name": "Сила",
+      "description": "Сила",
+      "type": "small",
+      "domain": "combat",
+      "position": {
+        "x": 150,
+        "y": 0
+      },
+      "connections": [
+        "core",
+        "up2",
+        "might",
+        "agility"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "core"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "damage",
+          "operation": "flat",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "up2",
+      "name": "Удар",
+      "description": "Удар",
+      "type": "small",
+      "domain": "combat",
+      "position": {
+        "x": 300,
+        "y": 0
+      },
+      "connections": [
+        "up1",
+        "up3"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "up1"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "reach",
+          "operation": "flat",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "id": "up3",
+      "name": "Ярость",
+      "description": "Ярость",
+      "type": "small",
+      "domain": "combat",
+      "position": {
+        "x": 450,
+        "y": 0
+      },
+      "connections": [
+        "up2"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "up2"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "cooldown",
+          "operation": "more",
+          "value": -0.2
+        }
+      ]
+    },
+    {
+      "id": "down1",
+      "name": "Стойкость",
+      "description": "Стойкость",
+      "type": "small",
+      "domain": "combat",
+      "position": {
+        "x": 0,
+        "y": 120
+      },
+      "connections": [
+        "core",
+        "down2"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "core"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "defense",
+          "operation": "flat",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "down2",
+      "name": "Броня",
+      "description": "Броня",
+      "type": "small",
+      "domain": "combat",
+      "position": {
+        "x": 150,
+        "y": 120
+      },
+      "connections": [
+        "down1",
+        "down3"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "down1"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "defense",
+          "operation": "flat",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "down3",
+      "name": "Живучесть",
+      "description": "Живучесть",
+      "type": "small",
+      "domain": "combat",
+      "position": {
+        "x": 300,
+        "y": 120
+      },
+      "connections": [
+        "down2"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "down2"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "health",
+          "operation": "flat",
+          "value": 20
+        }
+      ]
+    },
+    {
+      "id": "might",
+      "name": "Мощь",
+      "description": "Мощь",
+      "type": "small",
+      "domain": "combat",
+      "position": {
+        "x": 450,
+        "y": 120
+      },
+      "connections": [
+        "up1",
+        "training"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "up1"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "strength",
+          "operation": "flat",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "agility",
+      "name": "Ловкость",
+      "description": "Ловкость",
+      "type": "small",
+      "domain": "combat",
+      "position": {
+        "x": 0,
+        "y": 240
+      },
+      "connections": [
+        "up1"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "up1"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "dexterity",
+          "operation": "flat",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "mind",
+      "name": "Разум",
+      "description": "Разум",
+      "type": "small",
+      "domain": "combat",
+      "position": {
+        "x": 150,
+        "y": 240
+      },
+      "connections": [
+        "core"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "core"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "intelligence",
+          "operation": "flat",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "training",
+      "name": "Военная подготовка",
+      "description": "Военная подготовка",
+      "type": "advanced",
+      "domain": "combat",
+      "position": {
+        "x": 300,
+        "y": 240
+      },
+      "connections": [
+        "might",
+        "focus"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "might"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "damage",
+          "operation": "flat",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "focus",
+      "name": "Концентрация",
+      "description": "Концентрация",
+      "type": "small",
+      "domain": "combat",
+      "position": {
+        "x": 450,
+        "y": 240
+      },
+      "connections": [
+        "training",
+        "flame",
+        "steel"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "training"
+        ]
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "damage_factor",
+          "operation": "increased",
+          "value": 0.1
+        }
+      ]
+    },
+    {
+      "id": "flame",
+      "name": "Огненная закалка",
+      "description": "Огненная закалка",
+      "type": "keystone",
+      "domain": "combat",
+      "position": {
+        "x": 0,
+        "y": 360
+      },
+      "connections": [
+        "focus"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 2
+      },
+      "requirements": {
+        "required_nodes": [
+          "focus",
+          "mind"
+        ],
+        "min_character_level": 8
+      },
+      "effects": [
+        {
+          "id": "ignite",
+          "operation": "conversion",
+          "stat": "physical",
+          "target": "fire",
+          "value": 0.5
+        }
+      ],
+      "exclusion_groups": [
+        "path"
+      ]
+    },
+    {
+      "id": "steel",
+      "name": "Стальная закалка",
+      "description": "Стальная закалка",
+      "type": "keystone",
+      "domain": "combat",
+      "position": {
+        "x": 150,
+        "y": 360
+      },
+      "connections": [
+        "focus"
+      ],
+      "cost": {
+        "resource": "character",
+        "amount": 2
+      },
+      "requirements": {
+        "required_nodes": [
+          "focus",
+          "down1"
+        ],
+        "min_character_level": 8
+      },
+      "effects": [
+        {
+          "id": "bonus",
+          "stat": "damage_factor",
+          "operation": "more",
+          "value": 0.25
+        }
+      ],
+      "exclusion_groups": [
+        "path"
+      ]
+    },
+    {
+      "id": "smith",
+      "name": "Кузнечное дело",
+      "description": "Кузнечное дело",
+      "type": "unlock",
+      "domain": "profession",
+      "position": {
+        "x": 300,
+        "y": 360
+      },
+      "connections": [
+        "core"
+      ],
+      "cost": {
+        "resource": "profession",
+        "amount": 1
+      },
+      "requirements": {
+        "required_nodes": [
+          "core"
+        ],
+        "required_achievements": [
+          "smith_done"
+        ]
+      },
+      "effects": [
+        {
+          "id": "profession",
+          "operation": "unlock",
+          "stat": "profession",
+          "target": "blacksmith"
+        },
+        {
+          "id": "crafting",
+          "operation": "unlock",
+          "stat": "crafting",
+          "target": "forge_sword"
+        },
+        {
+          "id": "weapon",
+          "operation": "unlock",
+          "stat": "weapon",
+          "target": "sword_mastery"
+        },
+        {
+          "id": "building",
+          "operation": "unlock",
+          "stat": "building",
+          "target": "forge"
+        }
+      ]
+    }
+  ]
+}

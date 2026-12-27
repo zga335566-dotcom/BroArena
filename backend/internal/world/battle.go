@@ -2,6 +2,7 @@ package world
 
 import (
 	"broarena/internal/combat"
+	"math"
 	"sort"
 	"time"
 )
@@ -19,18 +20,13 @@ type combatant struct {
 	casting            *cast
 }
 
-func (e *Engine) EquipmentChange(id int64, commit func() error) error {
+// Serialize changes with join, reset and travel. Never hold the simulation
+// mutex across persistence. Publish the committed value before replying.
+func (e *Engine) changePlayer(id int64, commit func() (func(*Player), error)) error {
 	gate := &e.updates[id%64]
 	gate.Lock()
 	defer gate.Unlock()
-	if err := commit(); err != nil {
-		return err
-	}
-	weapon, err := e.db.Equipped(id)
-	if err != nil {
-		return err
-	}
-	gear, err := e.gear(id)
+	apply, err := commit()
 	if err != nil {
 		return err
 	}
@@ -40,17 +36,45 @@ func (e *Engine) EquipmentChange(id int64, commit func() error) error {
 		z := e.zones[c.Key]
 		z.mu.Lock()
 		defer z.mu.Unlock()
-		p := e.zones[c.Key].Players[id]
-		if p.Weapon != weapon {
+		p := z.Players[id]
+		old, weapon := p.gear.Bonuses, p.Weapon
+		apply(p)
+		if old != p.gear.Bonuses || weapon != p.Weapon {
 			p.casting = nil
 		}
-		p.Weapon = weapon
-		p.gear = gear
+		p.HP = min(p.HP, p.maxHealth())
 	}
-	return err
+	return nil
+}
+
+func (e *Engine) EquipmentChange(id int64, commit func() error) error {
+	return e.changePlayer(id, func() (func(*Player), error) {
+		if err := commit(); err != nil {
+			return nil, err
+		}
+		weapon, err := e.db.Equipped(id)
+		if err != nil {
+			return nil, err
+		}
+		gear, err := e.gear(id)
+		if err != nil {
+			return nil, err
+		}
+		return func(p *Player) { p.Weapon = weapon; p.gear = gear }, nil
+	})
+}
+
+func (e *Engine) ProgressionChange(id int64, commit func() (Bonuses, error)) error {
+	return e.changePlayer(id, func() (func(*Player), error) {
+		bonuses, err := commit()
+		if err != nil {
+			return nil, err
+		}
+		return func(p *Player) { p.gear.Bonuses = bonuses }, nil
+	})
 }
 func (p *Player) target() *combat.Target {
-	return &combat.Target{ID: p.ID, Point: combat.Point{X: p.X, Y: p.Y}, HP: p.HP, MaxHP: p.maxHealth(), Defense: min(p.gear.Down, 2), Effects: p.effects}
+	return &combat.Target{ID: p.ID, Point: combat.Point{X: p.X, Y: p.Y}, HP: p.HP, MaxHP: p.maxHealth(), Defense: p.gear.Defense, Effects: p.effects}
 }
 func (p *Player) syncTarget(t *combat.Target) { p.X, p.Y, p.HP, p.effects = t.X, t.Y, t.HP, t.Effects }
 func (z *Zone) command(p *Player, i Input, stamp time.Time) bool {
@@ -79,14 +103,18 @@ func (z *Zone) command(p *Player, i Input, stamp time.Time) bool {
 	if g.Damage > 0 {
 		w.Damage = g.Damage
 	}
-	if g.Up >= 1 {
+	w.Damage += g.BonusDamage
+	if w.ID == "sword" && g.SwordMastery {
 		w.Damage++
 	}
-	if g.Up >= 2 && w.Reach > 0 {
-		w.Reach += 8
+	if w.ID == "firestaff" {
+		w.Damage += g.Magic
 	}
-	if g.Up >= 3 {
-		w.Cooldown = (w.Cooldown*8 + 5) / 10
+	if w.Reach > 0 {
+		w.Reach += g.Reach
+	}
+	if g.Cooldown > 0 {
+		w.Cooldown = int(math.Round(float64(w.Cooldown) * g.Cooldown))
 	}
 	if w.ID == "bow" && g.Ring {
 		w.Cooldown /= 2
@@ -94,7 +122,10 @@ func (z *Zone) command(p *Player, i Input, stamp time.Time) bool {
 	if g.Courage > stamp.UnixMilli() {
 		w.Damage += 5
 	}
-	a := combat.Attack{Weapon: w, Suffix: g.Suffix, Power: g.Power, Rare: g.Quality == "rare"}
+	if g.Factor > 0 {
+		w.Damage = int(math.Round(float64(w.Damage) * g.Factor))
+	}
+	a := combat.Attack{FireFraction: g.Fire, Weapon: w, Suffix: g.Suffix, Power: g.Power, Rare: g.Quality == "rare"}
 	aim := combat.Point{X: i.AimX, Y: i.AimY}
 	now := stamp.UnixMilli()
 	t := p.target()

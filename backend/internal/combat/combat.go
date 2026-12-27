@@ -131,6 +131,7 @@ type Target struct {
 	Windup  int64   `json:"windup,omitempty"`
 }
 type Attack struct {
+	FireFraction float64
 	Weapon
 	Suffix string
 	Power  int
@@ -174,7 +175,14 @@ func (a Attack) Hit(t *Target, all []*Target, now int64) Result {
 		if a.ID == "ogrefang" {
 			ignore = 2
 		}
-		t.Physical(n, ignore, now)
+		if a.FireFraction > 0 {
+			fire := min(n, int(math.Round(float64(n)*a.FireFraction)))
+			t.Effects.Add("burn", fire, now)
+			n -= fire
+		}
+		if n > 0 {
+			t.Physical(n, ignore, now)
+		}
 		if a.ID == "wogolstaff" {
 			var next *Target
 			best := 72.

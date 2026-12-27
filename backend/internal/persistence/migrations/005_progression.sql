@@ -1,0 +1,1 @@
+ALTER TABLE characters ADD COLUMN tree_version TEXT NOT NULL DEFAULT '1';

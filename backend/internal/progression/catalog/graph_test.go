@@ -9,12 +9,11 @@ import (
 //
 // Graph layout:
 //
-//        B
-//       / \
-//      A   D
-//       \ /
-//        C
-//
+//	  B
+//	 / \
+//	A   D
+//	 \ /
+//	  C
 func newTestCatalog() Catalog {
 	return Catalog{
 		Version:     "test-v1",

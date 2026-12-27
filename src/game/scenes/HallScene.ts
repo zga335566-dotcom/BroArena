@@ -739,7 +739,7 @@ export class HallScene extends Phaser.Scene {
         result.arrow?.destroy();
         if(!result.fired)this.player.startCooldown(time);
         const w=WEAPONS[this.player.weapon];
-        if(w.meleeRange)this.showSlash(Math.atan2(y-this.player.sprite.y,x-this.player.sprite.x),w.meleeRange,w.style==='circle'||w.style==='shout'?Math.PI*2:w.slashArc);
+        if(w.meleeRange)this.showSlash(Math.atan2(y-this.player.sprite.y,x-this.player.sprite.x),skillMeleeRange(w.meleeRange),w.style==='circle'||w.style==='shout'?Math.PI*2:w.slashArc);
       }
       if(consumePierce()&&this.player.weapon==='longsword')this.go.attack(x,y,true);
     }

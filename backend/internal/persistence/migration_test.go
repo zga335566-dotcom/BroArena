@@ -42,7 +42,7 @@ func TestGoLifecycle(t *testing.T) {
 	defer s.Close()
 	g, e := s.Gear(u.ID)
 	check(e)
-	if g.Up != 1 {
+	if g.BonusDamage != 1 {
 		t.Fatal("lost skill")
 	}
 	var uid string

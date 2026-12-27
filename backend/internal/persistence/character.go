@@ -2,6 +2,7 @@ package persistence
 
 import (
 	"broarena/internal/inventory"
+	"broarena/internal/progression"
 	"broarena/internal/world"
 	"database/sql"
 	"encoding/json"
@@ -61,10 +62,10 @@ func (s *Store) Character(id int64, stash bool) (map[string]any, error) {
 	var result map[string]any
 	err := s.transaction(func(tx *sql.Tx) error {
 		var revision, level, xp, points, until int64
-		var active, skills, quest string
+		var active, skills, quest, version string
 		var done bool
 		var pos world.Position
-		e := tx.QueryRow("SELECT revision,level,xp,skill_points,courage_until,active_slot,skills,quest,tutorial_done,zone,x,y,hp,facing FROM characters WHERE id=?", id).Scan(&revision, &level, &xp, &points, &until, &active, &skills, &quest, &done, &pos.Map, &pos.X, &pos.Y, &pos.HP, &pos.Facing)
+		e := tx.QueryRow("SELECT revision,level,xp,skill_points,courage_until,active_slot,skills,quest,tree_version,tutorial_done,zone,x,y,hp,facing FROM characters WHERE id=?", id).Scan(&revision, &level, &xp, &points, &until, &active, &skills, &quest, &version, &done, &pos.Map, &pos.X, &pos.Y, &pos.HP, &pos.Facing)
 		if e != nil {
 			return e
 		}
@@ -102,7 +103,15 @@ func (s *Store) Character(id int64, stash bool) (map[string]any, error) {
 		}
 		bag["activeSlot"] = active
 		bag["rings"] = rings
-		result = map[string]any{"revision": revision, "inventory": bag, "location": pos, "tutorialDone": done, "quest": json.RawMessage(quest), "buffs": map[string]any{"courageUntil": until}, "progress": map[string]any{"level": level, "xp": xp, "skillPoints": points, "unlocked": json.RawMessage(skills)}}
+		state, err := decodeProgress(progression.State{Revision: revision, Level: int(level), Points: int(points), Version: version}, skills, quest)
+		if err != nil {
+			return err
+		}
+		build, err := progression.Game.Restore(state)
+		if err != nil {
+			return err
+		}
+		result = map[string]any{"revision": revision, "inventory": bag, "location": pos, "tutorialDone": done, "quest": json.RawMessage(quest), "buffs": map[string]any{"courageUntil": until}, "progress": map[string]any{"level": level, "xp": xp, "skillPoints": points, "unlocked": build.Learned, "stats": build.Stats, "unlocks": build.Unlocks}}
 		return nil
 	})
 	return result, err

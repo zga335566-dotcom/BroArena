@@ -2,13 +2,13 @@ package persistence
 
 import (
 	"broarena/internal/inventory"
+	"broarena/internal/progression"
 	"broarena/internal/world"
 	"database/sql"
 	_ "embed"
 	"encoding/json"
 	"math"
 	"math/rand/v2"
-	"slices"
 	"strings"
 	"time"
 )
@@ -141,13 +141,20 @@ func spend(tx *sql.Tx, id int64, kind string, n int, trophy string, check bool) 
 	return inventory.Conflict
 }
 func (s *Store) Command(id int64, c inventory.Command, p world.Position, stash bool) error {
+	if p.HP <= 0 {
+		return inventory.Conflict
+	}
+	if c.Kind == "skill" {
+		if len(c.Moves) > 0 {
+			return inventory.Conflict
+		}
+		_, err := s.ChangeProgression(id, c.Revision, progression.Game.Version(), "learn", c.Value)
+		return err
+	}
 	return s.transaction(func(tx *sql.Tx) error {
-		r, e := tx.Exec("UPDATE characters SET revision=revision+1 WHERE id=? AND revision=? AND hp>0", id, c.Revision)
+		e := claimRevision(tx, id, c.Revision)
 		if e != nil {
 			return e
-		}
-		if n, _ := r.RowsAffected(); n != 1 || p.HP <= 0 {
-			return inventory.Conflict
 		}
 		near := func(x, y int) bool {
 			return p.Map == "dense-forest" && math.Hypot(p.X-float64(x*16+8), p.Y-float64(y*16+8)) <= 64
@@ -155,9 +162,8 @@ func (s *Store) Command(id int64, c inventory.Command, p world.Position, stash b
 		if c.Kind == "layout" {
 			return layout(tx, id, c, stash)
 		}
-		var raw, skills, nick string
-		var points int
-		if e = tx.QueryRow("SELECT quest,skills,skill_points,nick FROM characters JOIN accounts USING(id) WHERE id=?", id).Scan(&raw, &skills, &points, &nick); e != nil {
+		var raw, nick string
+		if e = tx.QueryRow("SELECT quest,nick FROM characters JOIN accounts USING(id) WHERE id=?", id).Scan(&raw, &nick); e != nil {
 			return e
 		}
 		q := map[string]any{}
@@ -166,15 +172,6 @@ func (s *Store) Command(id int64, c inventory.Command, p world.Position, stash b
 		}
 		need := func(k string, n int) error { return spend(tx, id, k, n, "", false) }
 		switch c.Kind {
-		case "skill":
-			var nodes []string
-			parent := map[string]string{"up1": "core", "down1": "core", "up2": "up1", "down2": "down1", "up3": "up2", "down3": "down2"}[c.Value]
-			if points < 1 || json.Unmarshal([]byte(skills), &nodes) != nil || !slices.Contains(nodes, parent) || slices.Contains(nodes, c.Value) {
-				return inventory.Conflict
-			}
-			encoded, _ := json.Marshal(append(nodes, c.Value))
-			_, e = tx.Exec("UPDATE characters SET skills=?,skill_points=skill_points-1 WHERE id=?", string(encoded), id)
-			return e
 		case "drink":
 			if e = need("potion", 1); e != nil {
 				return e
@@ -187,6 +184,20 @@ func (s *Store) Command(id int64, c inventory.Command, p world.Position, stash b
 			}
 			return grant(tx, id, "potion", 1)
 		case "craft":
+			if c.Value == "forge_sword" {
+				st, err := readProgress(tx, id)
+				if err != nil {
+					return err
+				}
+				b, err := progression.Game.Restore(st)
+				if err != nil {
+					return err
+				}
+				if !b.Has("forge_sword") || !near(20, 166) || need("wood", 10) != nil || need("ore", 2) != nil {
+					return inventory.Conflict
+				}
+				return grant(tx, id, "sword", 1)
+			}
 			spec, ok := recipes[c.Value]
 			if !ok || !near(20, 166) {
 				return inventory.Conflict

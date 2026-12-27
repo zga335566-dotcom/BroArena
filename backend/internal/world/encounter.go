@@ -485,4 +485,4 @@ func (z *Zone) think(m *monster, p *Player, d float64, now int64) {
 	}
 	p.hurt(n)
 }
-func (p *Player) hurt(n int) { p.HP = max(0, p.HP-max(1, n+p.effects.Bleed-min(2, p.gear.Down))) }
+func (p *Player) hurt(n int) { p.HP = max(0, p.HP-max(1, n+p.effects.Bleed-p.gear.Defense)) }

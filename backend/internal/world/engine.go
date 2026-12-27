@@ -119,6 +119,7 @@ func (e *Engine) Join(id int64, nick string) (*Client, error) {
 	defer z.mu.Unlock()
 	z.expire = 0
 	z.Players[id] = &Player{ID: id, Nick: nick, Position: p, Weapon: weapon, gear: gear, combatant: e.recent[id]}
+	z.Players[id].HP = min(p.HP, z.Players[id].maxHealth())
 	delete(e.recent, id)
 	c := &Client{id, key, make(chan Input, 8), make(chan *Snapshot, 1), make(chan struct{})}
 	e.active[id] = c

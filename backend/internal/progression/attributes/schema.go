@@ -1,4 +1,3 @@
-
 package attributes
 
 // AttributeID uniquely identifies a primary character attribute.

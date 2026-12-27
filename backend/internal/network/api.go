@@ -4,6 +4,7 @@ package network
 import (
 	"broarena/internal/auth"
 	"broarena/internal/inventory"
+	"broarena/internal/progression"
 	"broarena/internal/world"
 	"context"
 	"database/sql"
@@ -23,6 +24,8 @@ import (
 )
 
 type Store interface {
+	Progression(int64) (progression.Build, error)
+	ChangeProgression(int64, int64, string, string, string) (progression.Build, error)
 	Graves(world.Key, world.Position) ([]any, error)
 	Take(int64, world.Key, world.Position, string, string) (inventory.Item, error)
 	Command(int64, inventory.Command, world.Position, bool) error
@@ -58,6 +61,10 @@ func New(ctx context.Context, db Store, e *world.Engine, origin string) http.Han
 	m.HandleFunc("POST /api/world/ticket", s.account)
 	m.HandleFunc("POST /api/world/action", s.account)
 	m.HandleFunc("POST /api/world/status", s.account)
+	m.HandleFunc("GET /api/progression", s.account)
+	for _, op := range []string{"learn", "reset", "reset-all"} {
+		m.HandleFunc("POST /api/progression/"+op, s.account)
+	}
 	m.HandleFunc("POST /api/character/command", s.account)
 	m.HandleFunc("POST /api/character/reset", s.account)
 	m.HandleFunc("GET /api/graves", s.account)
@@ -208,6 +215,8 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
+	case "/api/progression", "/api/progression/learn", "/api/progression/reset", "/api/progression/reset-all":
+		s.progress(w, r, u.ID, u.Nick)
 	case "/api/world/status":
 		if pos, ok := s.engine.Current(u.ID); ok {
 			reply(w, 200, map[string]any{"present": true, "x": pos.X, "y": pos.Y, "hp": pos.HP, "map": pos.Map, "dead": pos.HP <= 0, "facing": pos.Facing})
@@ -268,9 +277,27 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(w, 200, state)
 	case "/api/character/command":
-		var c inventory.Command
-		if u.Nick == "" || !decode(http.MaxBytesReader(w, r.Body, 24576), &c) {
+		var input struct {
+			inventory.Command
+			Revision *int64 `json:"revision"`
+		}
+		if u.Nick == "" || !decode(http.MaxBytesReader(w, r.Body, 24576), &input) || input.Revision == nil {
 			fail(w, 400)
+			return
+		}
+		c := input.Command
+		c.Revision = *input.Revision
+		if c.Kind == "skill" {
+			if !legacySkill(c.Value) || len(c.Moves) != 0 {
+				fail(w, 400)
+				return
+			}
+			b, err := s.changeProgress(u.ID, c.Revision, progression.Game.Version(), "learn", c.Value)
+			if err != nil {
+				fail(w, 409)
+				return
+			}
+			reply(w, 200, map[string]int64{"revision": b.Revision})
 			return
 		}
 		if err := s.engine.EquipmentChange(u.ID, func() error {

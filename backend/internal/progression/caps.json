@@ -1,0 +1,27 @@
+{
+  "strength": {
+    "model": "tiers",
+    "tiers": [
+      {
+        "start_at": 0,
+        "efficiency": 1
+      },
+      {
+        "start_at": 20,
+        "efficiency": 0.5
+      }
+    ]
+  },
+  "dexterity": {
+    "model": "smooth",
+    "smooth": {
+      "scale": 60
+    }
+  },
+  "intelligence": {
+    "model": "smooth",
+    "smooth": {
+      "scale": 80
+    }
+  }
+}
