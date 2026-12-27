@@ -178,7 +178,7 @@ function renderPalette():void {
     const button=document.createElement('button');button.className='palette-item';button.classList.toggle('active',prop.type===selectedProp);
     const img=document.createElement('img');img.src=`${ASSET_ROOT}/${prop.texture}.png`;img.alt='';
     const label=document.createElement('span');label.textContent=prop.name;button.append(img,label);
-    button.addEventListener('click',()=>{selectedProp=prop.type;tool='place';document.querySelectorAll('[data-tool]').forEach(node=>node.classList.toggle('active',(node as HTMLElement).dataset.tool==='place'));renderPalette();});
+    button.addEventListener('click',()=>{pendingEntityId=null;selectedProp=prop.type;tool='place';document.querySelectorAll('[data-tool]').forEach(node=>node.classList.toggle('active',(node as HTMLElement).dataset.tool==='place'));renderPalette();});
     palette.append(button);
   }
 }
@@ -556,6 +556,7 @@ function bindUi():void {
   document.querySelectorAll('[data-mode]').forEach(node=>node.addEventListener('click',()=>setMode((node as HTMLElement).dataset.mode as Mode)));
   document.querySelectorAll('[data-tool]').forEach(node=>node.addEventListener('click',()=>{
     tool=(node as HTMLElement).dataset.tool as Tool;
+    if(tool!=='place')pendingEntityId=null;
     document.querySelectorAll('[data-tool]').forEach(item=>item.classList.toggle('active',item===node));
   }));
   canvas.addEventListener('pointerdown',event=>{
