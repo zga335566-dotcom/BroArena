@@ -23,6 +23,8 @@ import { bindQuestJournalUi } from './game/questJournalUi';
 import { toggleInventory } from './game/inventoryUi';
 import { toggleMap } from './game/mapUi';
 import { toggleSkillTree } from './game/skillTreeUi';
+import { toggleQuestJournal } from './game/questJournalUi';
+import { selectWeaponSlot, getActiveSlot } from './game/inventory';
 
 void boot();
 
@@ -91,6 +93,18 @@ async function boot(): Promise<void> {
 function bindHudControls(): void {
   document.getElementById('attack-btn')?.addEventListener('click', () => queueAttack());
   document.getElementById('boots-btn')?.addEventListener('click', () => queueBootsAbility());
+  document.getElementById('hud-quests-btn')?.addEventListener('click', () => toggleQuestJournal());
+  document.getElementById('hud-skills-btn')?.addEventListener('click', () => toggleSkillTree());
+  document.getElementById('hud-settings-btn')?.addEventListener('click', () => document.getElementById('menu-panel')?.classList.toggle('hidden'));
+  document.querySelectorAll<HTMLButtonElement>('[data-weapon-slot]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const slot = button.dataset.weaponSlot;
+      if (slot !== 'weapon1' && slot !== 'weapon2') return;
+      selectWeaponSlot(slot);
+      updateHotbarSelection();
+    });
+  });
+  updateHotbarSelection();
   bindStick();
 }
 
@@ -153,4 +167,11 @@ function bindStick(): void {
   stick.addEventListener('pointerup', reset);
   stick.addEventListener('pointercancel', reset);
   stick.addEventListener('lostpointercapture', reset);
+}
+
+function updateHotbarSelection(): void {
+  const active = getActiveSlot();
+  document.querySelectorAll<HTMLElement>('[data-weapon-slot]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.weaponSlot === active);
+  });
 }
