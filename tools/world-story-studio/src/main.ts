@@ -615,6 +615,9 @@ function collectProjectErrors():string[] {
   const items:string[]=[];
   items.push(...validateEntityDefinitions(entityDefinitions,new Set(story.nodes.map(node=>node.id))));
   if(!currentMap){items.push('Карта не загружена.');return items;}
+  for(const entity of entityDefinitions)for(const entry of entity.npcProfile?.schedule??[]){
+    if(entry.destinationX>=currentMap.width||entry.destinationY>=currentMap.height)items.push(`Расписание NPC ${entity.id} содержит точку назначения вне карты: ${entry.destinationX},${entry.destinationY}.`);
+  }
   const ids=new Set(currentMap.objects.map(item=>item.id));
   for(const rule of rules){
     if(!ids.has(rule.objectId))items.push(`Правило ссылается на отсутствующий объект ${rule.objectId}.`);
