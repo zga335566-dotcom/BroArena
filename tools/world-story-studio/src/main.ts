@@ -25,6 +25,7 @@ let selectedProp: PropType = 'goblin';
 let selectedObjectId: string | null = null;
 let selectedNodeId = '';
 let previewNodeId: string | null = null;
+let previewValues: Record<string, boolean | number | string> = {};
 let currentMap: LocationMap | null = null;
 let story = createStory();
 let rules: PlacementRule[] = [];
@@ -367,10 +368,7 @@ function renderNodeInspector():void {
     for(const edge of node.transitions){
       const row=document.createElement('div');row.className='transition-row';
       const label=document.createElement('input');label.value=edge.label;label.placeholder='Название выбора';
-      const condition=document.createElement('input');condition.value=edge.condition??'';condition.placeholder='Условие: flag == true';
-      condition.title='Переход разрешён, только если условие истинно';
-      condition.addEventListener('change',()=>{edge.condition=condition.value.trim()||undefined;saveProject();});
-
+      const condition=conditionField('Условие перехода',edge.condition??'',value=>{edge.condition=value||undefined;});
       label.addEventListener('change',()=>{edge.label=label.value;saveProject();});
       const target=document.createElement('select');
       for(const candidate of story.nodes){const option=document.createElement('option');option.value=candidate.id;option.textContent=candidate.title;target.append(option);}
@@ -383,18 +381,31 @@ function renderNodeInspector():void {
   const previewSection=document.createElement('section');previewSection.className='story-preview';
   const previewHeading=document.createElement('h3');previewHeading.textContent='Предпросмотр прохождения';previewSection.append(previewHeading);
   const previewButton=document.createElement('button');previewButton.textContent=previewNodeId?'Сбросить тест':'Начать тест с начала';
-  previewButton.addEventListener('click',()=>{previewNodeId=previewNodeId?null:story.startNodeId;renderNodeInspector();});
+  previewButton.addEventListener('click',()=>{previewNodeId=previewNodeId?null:story.startNodeId;previewValues=Object.fromEntries((story.variables??[]).map(variable=>[variable.id,variable.defaultValue]));renderNodeInspector();});
   previewSection.append(previewButton);
   if(previewNodeId){
     const current=story.nodes.find(item=>item.id===previewNodeId);
     if(!current){previewNodeId=story.startNodeId;}
     else{
-      const currentTitle=document.createElement('strong');currentTitle.textContent=current.title;previewSection.append(currentTitle);
+      for(const variable of story.variables??[]){
+      const valueLabel=document.createElement('label');valueLabel.textContent=`Тест: ${variable.label} (${variable.scope})`;
+      let control:HTMLInputElement|HTMLSelectElement;
+      if(variable.type==='boolean'){
+        const select=document.createElement('select');
+        for(const value of ['false','true']){const option=document.createElement('option');option.value=value;option.textContent=value==='true'?'Да':'Нет';select.append(option);}
+        select.value=String(previewValues[variable.id]??variable.defaultValue);select.addEventListener('change',()=>{previewValues[variable.id]=select.value==='true';renderNodeInspector();});control=select;
+      }else{
+        const input=document.createElement('input');input.type=variable.type==='number'?'number':'text';input.value=String(previewValues[variable.id]??variable.defaultValue);
+        input.addEventListener('change',()=>{previewValues[variable.id]=variable.type==='number'?Number(input.value):input.value;renderNodeInspector();});control=input;
+      }
+      valueLabel.append(control);previewSection.append(valueLabel);
+    }
+    const currentTitle=document.createElement('strong');currentTitle.textContent=current.title;previewSection.append(currentTitle);
       if(current.text){const paragraph=document.createElement('p');paragraph.textContent=current.text;previewSection.append(paragraph);}
       if(current.type==='end'){const finished=document.createElement('p');finished.textContent='Конец тестового прохождения.';previewSection.append(finished);}
       for(const transition of current.transitions){
         const parsed=parseCondition(transition.condition??'',story.variables??[]);
-        const values=Object.fromEntries((story.variables??[]).map(variable=>[variable.id,variable.defaultValue]));
+        const values=previewValues;
         if(parsed.expression&&!evaluateCondition(parsed.expression,values))continue;
         if(parsed.error)continue;
         const choice=document.createElement('button');choice.className='preview-choice';choice.textContent=transition.label||'Продолжить';
