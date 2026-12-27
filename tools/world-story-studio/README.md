@@ -140,3 +140,14 @@ The Studio imports placed map character props into the Entity Catalog so they ca
 Dialogue participants and line speakers may reference NPC, monster, or player actor definitions (and questgiver behavior). Entity ID renames update placement links, scene participant references, legacy speaker references, and individual dialogue-line speakers.
 
 Import creates authoring definitions and links only. It does not change runtime entity behavior or publish anything to the live game.
+
+## Built-in story NPCs
+
+The Entity Catalog is seeded with the four existing quest characters from the game, even when their runtime placement is currently created by `HallScene` rather than stored in a map JSON file:
+
+- **Племянница** — gives the first quest in the shared hall.
+- **Тётя** — receives the slime quest in the forest village.
+- **Затупкович** — the aunt's husband; quest and alchemy progression.
+- **Виссёр** — the blacksmith; crafting-material quest.
+
+Their sprite props are also available in the map palette and as visual choices for entity definitions. The Studio seed only creates authoring templates; it does not move or duplicate the existing runtime NPC spawns, and it does not replace their current quest logic.
