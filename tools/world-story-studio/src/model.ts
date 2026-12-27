@@ -16,11 +16,17 @@ export interface ConditionExpression {
   value: boolean | number | string;
 }
 
+export interface StoryVariableEffect {
+  variableId: string;
+  value: boolean | number | string;
+}
+
 export interface StoryTransition {
   id: string;
   label: string;
   target: string;
   condition?: string;
+  effects?: StoryVariableEffect[];
 }
 
 export interface StoryNode {
@@ -29,6 +35,7 @@ export interface StoryNode {
   title: string;
   text?: string;
   speakerEntityId?: string;
+  participantEntityIds?: string[];
   transitions: StoryTransition[];
   position?: { x: number; y: number };
 }
@@ -88,6 +95,16 @@ export function validateStory(story: StoryDefinition): string[] {
     variableIds.add(variable.id);
     if (!variable.label.trim()) errors.push(`У переменной ${variable.id} отсутствует название.`);
     if (typeof variable.defaultValue !== variable.type) errors.push(`Начальное значение переменной ${variable.id} не соответствует типу ${variable.type}.`);
+  }
+
+  for (const node of story.nodes) {
+    for (const edge of node.transitions) {
+      for (const effect of edge.effects ?? []) {
+        const variable = (story.variables ?? []).find(item => item.id === effect.variableId);
+        if (!variable) errors.push(`Переход ${edge.id} изменяет неизвестную переменную ${effect.variableId}.`);
+        else if (typeof effect.value !== variable.type) errors.push(`Значение эффекта ${effect.variableId} не соответствует типу переменной.`);
+      }
+    }
   }
 
   const ids = new Set<string>();
