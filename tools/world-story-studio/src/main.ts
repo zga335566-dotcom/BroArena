@@ -242,7 +242,7 @@ function renderVariables():void {
       const next=name.value.trim();
       if(!/^[a-z][a-z0-9_]{0,63}$/.test(next)||story.variables!.some(item=>item!==variable&&item.id===next)){name.value=variable.id;return;}
       const previous=variable.id;variable.id=next;
-      for(const node of story.nodes)for(const edge of node.transitions)if(edge.condition){edge.condition=edge.condition.replace(new RegExp('^'+previous.replace(/[.*+?^${}()|[\]\\]/g,'\\function renderStory():void {')+'\\b'),next);}
+      for(const node of story.nodes)for(const edge of node.transitions)if(edge.condition&&edge.condition.startsWith(previous))edge.condition=next+edge.condition.slice(previous.length);
       for(const rule of rules)for(const key of ['visibleWhen','spawnWhen','interactionWhen','variantWhen'] as const)rule[key]=rule[key].replace(new RegExp('^'+previous+'\\b'),next);
       saveProject();renderVariables();
     });
@@ -428,7 +428,14 @@ function renderProjectValidation():void {
   else{
     const ids=new Set(currentMap.objects.map(item=>item.id));
     for(const rule of rules)if(!ids.has(rule.objectId))items.push(`Правило ссылается на отсутствующий объект ${rule.objectId}.`);
-    for(const rule of rules)for(const value of [rule.visibleWhen,rule.spawnWhen,rule.interactionWhen,rule.variantWhen])if(value&&!/^[a-zA-Z0-9_. =!()'"-]+$/.test(value))items.push(`Подозрительный символ в условии объекта ${rule.objectId}.`);
+    for(const rule of rules)for(const value of [rule.visibleWhen,rule.spawnWhen,rule.interactionWhen,rule.variantWhen]){
+      const parsed=parseCondition(value,story.variables??[]);
+      if(parsed.error)items.push(`Объект ${rule.objectId}: ${parsed.error}`);
+    }
+    for(const node of story.nodes)for(const edge of node.transitions){
+      const parsed=parseCondition(edge.condition??'',story.variables??[]);
+      if(parsed.error)items.push(`Переход «${edge.label}»: ${parsed.error}`);
+    }
     if(!items.length)items.push(`Карта «${currentMap.name}»: ${currentMap.objects.length} объектов, ${rules.length} объектов с сюжетными правилами.`);
   }
   for(const item of items){const li=document.createElement('li');li.textContent=item;list.append(li);}
