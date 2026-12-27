@@ -1,6 +1,20 @@
 export type StoryCategory = 'main' | 'side';
 export type StoryNodeType = 'start' | 'dialogue' | 'choice' | 'condition' | 'event' | 'interaction' | 'investigation' | 'combat' | 'reward' | 'journal' | 'end';
 export type StateScope = 'character' | 'party_instance' | 'world';
+export type StoryValueType = 'boolean' | 'number' | 'string';
+export interface StoryVariable {
+  id: string;
+  label: string;
+  type: StoryValueType;
+  scope: StateScope;
+  defaultValue: boolean | number | string;
+}
+export type ConditionOperator = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte';
+export interface ConditionExpression {
+  variableId: string;
+  operator: ConditionOperator;
+  value: boolean | number | string;
+}
 
 export interface StoryTransition {
   id: string;
@@ -27,6 +41,7 @@ export interface StoryDefinition {
   startNodeId: string;
   mapId: string;
   nodes: StoryNode[];
+  variables?: StoryVariable[];
 }
 
 export interface ConditionalPlacement {
@@ -51,6 +66,7 @@ export function createStory(): StoryDefinition {
     category: 'side',
     startNodeId: 'start',
     mapId: 'dense-forest',
+    variables: [],
     nodes: [
       { id: 'start', type: 'start', title: 'Начало истории', transitions: [{ id: 'next', label: 'Продолжить', target: 'dialogue' }] },
       { id: 'dialogue', type: 'dialogue', title: 'Первая встреча', text: 'Добавьте текст диалога…', transitions: [{ id: 'finish', label: 'Завершить пример', target: 'ending' }] },
