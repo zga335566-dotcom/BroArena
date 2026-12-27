@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#17130f" />
+  <title>BroArena — World & Story Studio</title>
+</head>
+<body class="studio-body">
+  <div id="studio-root">
+    <header class="studio-header">
+      <div><p class="studio-eyebrow">BROARENA · CONTENT TOOLS</p><h1>World & Story Studio</h1></div>
+      <nav><a href="/editor.html">Редактор карт</a><button id="new-story">Новая история</button><button id="export-story" class="primary">Экспорт черновика</button></nav>
+    </header>
+    <main class="studio-layout">
+      <aside class="studio-sidebar">
+        <section><h2>История</h2><label>Название<input id="story-title" /></label><label>ID<input id="story-id" /></label><label>Категория<select id="story-category"><option value="side">Дополнительная история</option><option value="main">Основной сюжет</option></select></label><label>Карта<select id="map-select"><option value="dense-forest">Загрузка карт…</option></select></label></section>
+        <section><h2>Сюжетные узлы</h2><div id="node-list" class="node-list"></div><button id="add-node">Добавить узел</button></section>
+      </aside>
+      <section class="studio-workspace">
+        <div class="studio-toolbar"><strong id="active-story-label">Новая история</strong><span id="draft-status">Черновик · локально</span></div>
+        <div class="studio-panels">
+          <section class="studio-panel"><h2>Структура истории</h2><div id="story-flow" class="story-flow"></div><p class="hint">Выберите узел слева. Связи и переходы редактируются в инспекторе.</p></section>
+          <section class="studio-panel inspector"><h2>Инспектор узла</h2><div id="node-inspector"><p class="hint">Выберите узел для редактирования.</p></div></section>
+        </div>
+        <section class="studio-panel validation"><div class="panel-heading"><h2>Проверка сценария</h2><button id="validate-story">Проверить</button></div><ul id="validation-list"><li>Проверка ещё не запускалась.</li></ul></section>
+      </section>
+    </main>
+    <footer>Изменения сохраняются как локальный черновик. Публикация в работающую игру пока отключена.</footer>
+  </div>
+  <script type="module" src="/tools/world-story-studio/src/main.ts"></script>
+</body>
+</html>
