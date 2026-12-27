@@ -104,3 +104,11 @@ The story graph displays the number of linked NPC definitions on each node. Sele
 Compatibility: entity profiles are optional and older drafts are upgraded in memory with defaults when the NPC inspector is opened. Profiles are exported as part of the studio bundle.
 
 Runtime boundary: dialogue lines, schedule, interaction radius, and story-node binding are authoring data only. They do not yet drive NPC dialogue, daily schedules, interaction range, or quest progression in Phaser/Go. A future shared versioned schema and server-authoritative runtime must define these semantics before production use.
+
+## Daily NPC Schedule authoring
+
+NPC profiles now include an optional daily schedule. Each schedule entry has a stable ID, label, activity (idle / work / sleep / patrol), start and end game-hour, and destination tile coordinates on the currently edited map. The inspector supports adding and removing entries and editing these values. Project validation checks IDs, labels, hour ranges, overlapping intervals, integer non-negative coordinates, and destination bounds against the active map.
+
+Legacy NPC profiles are upgraded in memory with an empty schedule when opened. Schedule data is preserved in the studio project and exported bundle.
+
+Runtime boundary: this schedule is authoring data only. It does not currently move NPCs, change AI state, or run a world clock in Phaser/Go. Before live use, the shared content schema must define map identity, time-zone/world-clock semantics, offline simulation behavior, schedule transitions, pathfinding, and server-authoritative execution. No live server content was changed by this editor work.
