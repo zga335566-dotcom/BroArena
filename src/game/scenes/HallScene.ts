@@ -206,6 +206,7 @@ export class HallScene extends Phaser.Scene {
   private npcs: HallNpc[] = [];
   private nextRoomId: string | null = null;
   private enteringDoor = false;
+  private editorPreview = false;
   private mapId = '';
   private locationMap: LocationMap | null = null;
   private worldWidth = 0;
@@ -231,7 +232,12 @@ export class HallScene extends Phaser.Scene {
     super('hall');
   }
 
+  private get usesGoServer(): boolean {
+    return goServer && !this.editorPreview;
+  }
+
   create(): void {
+    this.editorPreview = this.registry.get('editorPreview') === true;
     this.walls = this.physics.add.staticGroup();
     this.forest?.destroy();
     this.forest = null;
@@ -328,7 +334,7 @@ export class HallScene extends Phaser.Scene {
     this.shared = map.id === SHARED_MAP_ID || map.id === RAID;
     this.raid = map.id === RAID ? new RaidView(this) : null;
     if (!this.registry.get('characterDead') && (this.shared || this.mapId === FOREST_MAP_ID || isFightArenaMap(this.mapId))) markTutorialDone();
-    if (this.shared && !goServer) {
+    if (this.shared && !this.usesGoServer) {
       this.worldSocket = new WorldSocket((snapshot) => {
         if (!this.scene.isActive() || this.enteringDoor || (!!this.raid !== !!snapshot.raid)) return;
         this.worldJoined = true;
@@ -345,7 +351,7 @@ export class HallScene extends Phaser.Scene {
     this.worldHeight = worldHeight;
     this.physics.world.setBounds(TILE, TILE, worldWidth - TILE * 2, worldHeight - TILE * 2);
     this.cameras.main.setBackgroundColor(isForestMap(map) ? '#1a2c14' : '#120e0b');
-    this.cameras.main.roundPixels = !goServer&&!this.raid;
+    this.cameras.main.roundPixels = !this.usesGoServer&&!this.raid;
     this.fitCamera();
     this.scale.on('resize', this.fitCamera, this);
 
@@ -353,7 +359,7 @@ export class HallScene extends Phaser.Scene {
     const goblinSpawns: { x: number; y: number }[] = [];
     const forest = isForestMap(map);
     if (forest) {
-      this.forest = new ForestWorld(this, map,goServer);
+      this.forest = new ForestWorld(this, map,this.usesGoServer);
       this.village = new VillageWorld(this);
     }
 
@@ -375,7 +381,7 @@ export class HallScene extends Phaser.Scene {
         continue;
       }
       if (object.type === 'goblin') {
-        if (!this.shared&&!goServer) goblinSpawns.push({ x: px, y: py });
+        if (!this.shared&&!this.usesGoServer) goblinSpawns.push({ x: px, y: py });
         continue;
       }
       if (object.type === 'spawn') {
@@ -388,7 +394,7 @@ export class HallScene extends Phaser.Scene {
       }
       if (object.type === 'house') continue;
       if (object.type === 'axe' || object.type === 'bow') {
-        if(!goServer)this.placePickup(px, py, object.type);
+        if(!this.usesGoServer)this.placePickup(px, py, object.type);
         continue;
       }
       if (object.type === 'door') {
@@ -438,10 +444,10 @@ export class HallScene extends Phaser.Scene {
     this.goblins = goblinSpawns.map((spawn) => new Goblin(this, spawn.x, spawn.y));
     this.ringBearer = map.id === 'first-hall' ? this.goblins[0] ?? null : null;
     if (forest) {
-      if(!goServer)void this.loadForestMobs();
+      if(!this.usesGoServer)void this.loadForestMobs();
       this.activateDoors();
     }
-    if (!goServer&&isArenaMap(map.id)) this.startArena();
+    if (!this.usesGoServer&&isArenaMap(map.id)) this.startArena();
     if (isTestArenaMap(map.id)) this.startTestArena();
     if (this.shared) this.activateDoors();
     this.syncActiveWeapon();
@@ -467,7 +473,7 @@ export class HallScene extends Phaser.Scene {
       this.arrowFromPair(first, second)?.destroy();
     });
 
-    this.cameras.main.startFollow(this.player.sprite, !goServer&&!this.raid, 1, 1);
+    this.cameras.main.startFollow(this.player.sprite, !this.usesGoServer&&!this.raid, 1, 1);
     this.cameras.main.centerOn(this.player.sprite.x, this.player.sprite.y);
     const onPointerDown = (pointer: Phaser.Input.Pointer) => {
       if (pointer.button !== 0 || isQuestJournalOpen() || isAlchemyOpen() || isAnvilOpen() || isGraveOpen() || isStashOpen()) return;
@@ -504,7 +510,7 @@ export class HallScene extends Phaser.Scene {
     }));
     queueCharacterSave();
     if (this.player.alive) sessionStorage.removeItem(this.graveFlagKey());
-    if(goServer){
+    if(this.usesGoServer){
       this.rewardVersion=0;
       this.prediction=new Reconciler();
       this.portalArrival=undefined;
@@ -553,7 +559,7 @@ export class HallScene extends Phaser.Scene {
     window.addEventListener('broarena-new-character', onNewCharacter);
 
     const stopInventory = onInventoryChange(() => {
-      if(goServer&&isTestArenaMap(this.mapId)&&this.go&&!this.enteringDoor){
+      if(this.usesGoServer&&isTestArenaMap(this.mapId)&&this.go&&!this.enteringDoor){
         void command('world/action',{kind:'practice-gear',map:this.mapId,weapon:getActiveWeapon()??'',boots:bootsEquipped(),ring:bowCooldownScale()<1}).catch(()=>undefined);
       }
       this.syncActiveWeapon();
@@ -565,7 +571,7 @@ export class HallScene extends Phaser.Scene {
       this.syncActiveWeapon();
     });
     const onPageLeave = () => {
-      if(goServer){this.go?.close();return}
+      if(this.usesGoServer){this.go?.close();return}
       this.forestLink?.close();
       if (this.shared) void leaveWorld(!!this.raid);
       void flushCharacterSave(true);
@@ -810,7 +816,7 @@ export class HallScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
-    if(goServer){this.updateGo(time,delta);return}
+    if(this.usesGoServer){this.updateGo(time,delta);return}
     const castingStaff = this.staffCastUntil > time;
     const move = this.player.alive && !this.player.isRooted(time) && !castingStaff ? readMoveIntent() : { x: 0, y: 0 };
     const pointer = this.input.activePointer;
@@ -1091,7 +1097,7 @@ export class HallScene extends Phaser.Scene {
 
   private checkOutcome(): void {
     if (this.finished) return;
-    if(goServer){
+    if(this.usesGoServer){
       if(!this.player.alive){
         this.finished=true;
         if(this.raid||isTestArenaMap(this.mapId))void this.goTravel(FOREST_MAP_ID);
@@ -1146,9 +1152,9 @@ export class HallScene extends Phaser.Scene {
     this.enteringDoor = true;
     hideDeathScreen();
     try {
-      if(!goServer)await forgetWorld();
+      if(!this.usesGoServer)await forgetWorld();
       const character = await resetCharacter();
-      if(goServer)this.go?.close();
+      if(this.usesGoServer)this.go?.close();
       applyCharacter(character);
       const map = await fetchLocationMap(character.tutorialDone || isTutorialDone() ? SHARED_MAP_ID : 'first-hall');
       this.registry.set('map', map);
@@ -1339,7 +1345,7 @@ export class HallScene extends Phaser.Scene {
     const clickDistance = Math.hypot(chest.x - worldX, chest.y - worldY);
     const playerDistance = Math.hypot(chest.x - this.player.sprite.x, chest.y - this.player.sprite.y);
     if (clickDistance > CHEST_CLICK_RADIUS || playerDistance > CHEST_RANGE) return false;
-    if(goServer){void this.goAction('chest');return true}
+    if(this.usesGoServer){void this.goAction('chest');return true}
     chest.opened = true;
     chest.glowing = false;
     chest.sprite.setTexture('chest_full_open_anim_f0');
@@ -1433,7 +1439,7 @@ export class HallScene extends Phaser.Scene {
 
   private async enterNextRoom(): Promise<void> {
     if (!this.nextRoomId || this.enteringDoor) return;
-    if(goServer)return this.goTravel(this.nextRoomId);
+    if(this.usesGoServer)return this.goTravel(this.nextRoomId);
     this.enteringDoor = true;
     try {
       if (this.shared) await leaveWorld(!!this.raid);
@@ -1505,7 +1511,7 @@ export class HallScene extends Phaser.Scene {
       return (clickedLabel || clickDistance <= PICKUP_CLICK_RADIUS) && playerDistance <= PICKUP_RANGE;
     });
     if (!item) return false;
-    if(goServer){if(item.serverID)void this.goAction('pickup',item.serverID);return true}
+    if(this.usesGoServer){if(item.serverID)void this.goAction('pickup',item.serverID);return true}
     const stored = item.kind === 'ring'
       ? tryStoreRing()
       : item.kind === 'armor'
@@ -1611,7 +1617,7 @@ export class HallScene extends Phaser.Scene {
       this.drawOneEnemyMarker(goblin.sprite.x, goblin.sprite.y, view, padLeft, padRight, padTop, padBottom, size, camera.zoom, 0x7dba6a);
     }
     const nearby = new Map<string,{enemy:ForestEnemy,d:number}>();
-    if(goServer){
+    if(this.usesGoServer){
       for(const [id,enemy] of this.actors){
         if(!enemy.alive)continue;
         const key=id.split(':',1)[0];
@@ -1619,7 +1625,7 @@ export class HallScene extends Phaser.Scene {
         if(d<=520&&d<(nearby.get(key)?.d??Infinity))nearby.set(key,{enemy,d});
       }
     }
-    const enemies=goServer?[...nearby.values()].sort((a,b)=>a.d-b.d).slice(0,4).map(p=>p.enemy):this.forestEnemies;
+    const enemies=this.usesGoServer?[...nearby.values()].sort((a,b)=>a.d-b.d).slice(0,4).map(p=>p.enemy):this.forestEnemies;
     for (const enemy of enemies) {
       if (!enemy.alive) continue;
       if (Math.hypot(enemy.sprite.x - this.player.sprite.x, enemy.sprite.y - this.player.sprite.y) > 520) continue;
@@ -2472,7 +2478,7 @@ export class HallScene extends Phaser.Scene {
   }
 
   private async saveForestMobs(keepalive: boolean): Promise<void> {
-    if (goServer || this.mapId !== FOREST_MAP_ID || !this.forestMobsReady) return;
+    if (this.usesGoServer || this.mapId !== FOREST_MAP_ID || !this.forestMobsReady) return;
     const mobs = this.forestEnemies
       .filter((enemy) => enemy.alive && (enemy.moved || keepalive))
       .map((enemy) => ({
@@ -2559,7 +2565,7 @@ export class HallScene extends Phaser.Scene {
   }
 
   private enterTestArena(): void {
-    if(goServer){void this.goTravel(TEST_ARENA_MAP_ID);return}
+    if(this.usesGoServer){void this.goTravel(TEST_ARENA_MAP_ID);return}
     const snapshot = { inventory: exportInventory(), hp: this.player.hp };
     this.testSnapshot = snapshot;
     this.registry.set('testSnapshot', snapshot);
@@ -2597,7 +2603,7 @@ export class HallScene extends Phaser.Scene {
         ring: Boolean(menu.querySelector<HTMLInputElement>('input[data-gear="ring"]')?.checked),
       });
       this.syncActiveWeapon();
-      if(goServer){
+      if(this.usesGoServer){
         const mobs=Object.fromEntries(TEST_ARENA_KINDS.map(kind=>[kind,Math.max(0,Math.min(30,Math.floor(Number(menu.querySelector<HTMLInputElement>('input[data-mob="'+kind+'"]')?.value)||0)))]));
         void command('world/action',{kind:'practice',map:this.mapId,mobs,weapon:getActiveWeapon()??'',boots:bootsEquipped(),ring:bowCooldownScale()<1}).catch(()=>showOutcome('Не удалось применить настройки арены.'));
       }else this.spawnTestEnemies(menu);
@@ -2733,7 +2739,7 @@ export class HallScene extends Phaser.Scene {
   }
 
   private async travelTo(mapId: string, wakeX?: number, wakeY?: number): Promise<void> {
-    if(goServer)return this.goTravel(mapId);
+    if(this.usesGoServer)return this.goTravel(mapId);
     if (this.enteringDoor) return;
     this.enteringDoor = true;
     try {
@@ -2915,7 +2921,7 @@ export class HallScene extends Phaser.Scene {
     }
     const label = portal.id === 'portal-village' ? 'Деревня' : 'К развязке';
     showPortalMenu(label, () => {
-      if(goServer){
+      if(this.usesGoServer){
         void this.goTravel(this.mapId===FOREST_MAP_ID?(portal.id==='portal-village'?'village':'crossroads'):FOREST_MAP_ID);
         return;
       }
