@@ -126,3 +126,9 @@ Dialogue nodes can reference multiple NPC/questgiver entity definitions as scene
 Each outgoing transition can also set story variables when selected. Effects are typed against the variable definition (boolean, number, or string), are applied in the local story preview before navigation, and are validated for missing variables and incompatible value types. Renaming a story variable updates both transition conditions and effect references.
 
 These capabilities are authoring and local-preview behavior only. They do not execute on the Go server or Phaser runtime, and they are not a live publishing mechanism. Runtime execution must later be implemented server-authoritatively against a versioned content schema.
+
+## Authored dialogue scenes
+
+Dialogue nodes support ordered dialogue lines. Each line has a stable ID, optional NPC/questgiver speaker reference, text, and an authoring emotion tag (neutral, happy, sad, angry, worried). The inspector allows adding/removing lines and editing speaker, emotion, and text. The local story preview renders the lines as separate conversation bubbles and falls back to the legacy node text when no lines are configured. Validation checks that every line speaker references an existing NPC/questgiver.
+
+Emotion tags currently affect editor preview styling only. They are metadata for future runtime portrait/expression/animation mapping; no character animation or in-game dialogue execution is implied.
