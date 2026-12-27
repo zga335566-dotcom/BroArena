@@ -195,19 +195,92 @@ function setMode(next:Mode):void {
   document.querySelectorAll('[data-mode]').forEach(node=>node.classList.toggle('active',(node as HTMLElement).dataset.mode===next));
   if(next==='story')renderStory();
 }
+function graphNodePosition(node: StoryNode, index: number): {x:number;y:number} {
+  if (!node.position) node.position = { x: 36 + (index % 3) * 285, y: 36 + Math.floor(index / 3) * 190 };
+  return node.position;
+}
+function renderGraphEdges(svg: SVGSVGElement): void {
+  if (!svg) return;
+  svg.replaceChildren();
+  for (const source of story.nodes) {
+    const sourceIndex = story.nodes.indexOf(source);
+    const from = graphNodePosition(source, sourceIndex);
+    for (const edge of source.transitions) {
+      const targetIndex = story.nodes.findIndex(node => node.id === edge.target);
+      if (targetIndex < 0) continue;
+      const to = graphNodePosition(story.nodes[targetIndex], targetIndex);
+      const x1 = from.x + 220, y1 = from.y + 48;
+      const x2 = to.x, y2 = to.y + 48;
+      const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      const bend = Math.max(48, Math.abs(x2-x1)*0.45);
+      path.setAttribute('d', `M ${x1} ${y1} C ${x1+bend} ${y1}, ${x2-bend} ${y2}, ${x2} ${y2}`);
+      path.setAttribute('fill','none'); path.setAttribute('stroke','#b58a58'); path.setAttribute('stroke-width','2');
+      path.setAttribute('marker-end','url(#graph-arrow)');
+      svg.append(path);
+      if (edge.label) {
+        const text = document.createElementNS('http://www.w3.org/2000/svg','text');
+        text.setAttribute('x',String((x1+x2)/2)); text.setAttribute('y',String((y1+y2)/2-7));
+        text.setAttribute('fill','#d7c1a5'); text.setAttribute('font-size','11'); text.setAttribute('text-anchor','middle');
+        text.textContent=edge.label; svg.append(text);
+      }
+    }
+  }
+}
 function renderStory():void {
   ($('#story-title') as HTMLInputElement).value=story.title;
   ($('#story-id') as HTMLInputElement).value=story.id;
   ($('#story-category') as HTMLSelectElement).value=story.category;
   const list=$('#node-list'),flow=$('#story-flow');list.replaceChildren();flow.replaceChildren();
-  for(const node of story.nodes){
-    const button=document.createElement('button');button.textContent=`${node.title} · ${node.type}`;button.classList.toggle('selected',node.id===selectedNodeId);
-    button.addEventListener('click',()=>{selectedNodeId=node.id;renderStory();});list.append(button);
-    const card=document.createElement('button');card.className='flow-node';card.classList.toggle('selected',node.id===selectedNodeId);
+  const width=Math.max(960,Math.ceil(story.nodes.length/3)*285+40);
+  const height=Math.max(570,Math.ceil(story.nodes.length/3)*190+60);
+  flow.style.width=`${width}px`;flow.style.height=`${height}px`;
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('class','graph-connections');svg.setAttribute('width',String(width));svg.setAttribute('height',String(height));
+  const defs=document.createElementNS('http://www.w3.org/2000/svg','defs');
+  const marker=document.createElementNS('http://www.w3.org/2000/svg','marker');
+  marker.setAttribute('id','graph-arrow');marker.setAttribute('markerWidth','8');marker.setAttribute('markerHeight','8');
+  marker.setAttribute('refX','6');marker.setAttribute('refY','3');marker.setAttribute('orient','auto');
+  const arrow=document.createElementNS('http://www.w3.org/2000/svg','path');
+  arrow.setAttribute('d','M0,0 L0,6 L7,3 z');arrow.setAttribute('fill','#b58a58');marker.append(arrow);defs.append(marker);svg.append(defs);
+  flow.append(svg);
+  story.nodes.forEach((node,index)=>{
+    const position=graphNodePosition(node,index);
+    const button=document.createElement('button');button.type='button';button.className='graph-node';
+    button.classList.toggle('selected',node.id===selectedNodeId);
+    button.style.left=`${position.x}px`;button.style.top=`${position.y}px`;
+    const type=document.createElement('small');type.textContent=node.type.toUpperCase();
     const heading=document.createElement('strong');heading.textContent=node.title;
-    const meta=document.createElement('small');meta.textContent=`${node.id} · ${node.transitions.length} переходов`;
-    card.append(heading,meta);card.addEventListener('click',()=>{selectedNodeId=node.id;renderStory();});flow.append(card);
-  }
+    const meta=document.createElement('span');meta.textContent=`${node.transitions.length} переход(ов)`;
+    button.append(type,heading,meta);
+    button.addEventListener('click',()=>{selectedNodeId=node.id;renderStory();});
+    button.addEventListener('pointerdown',event=>{
+      if(event.button!==0)return;
+      event.preventDefault();event.stopPropagation();
+      const origin={x:event.clientX,y:event.clientY,left:position.x,top:position.y};
+      button.setPointerCapture(event.pointerId);
+      const move=(moveEvent:PointerEvent)=>{
+        position.x=Math.max(0,origin.left+moveEvent.clientX-origin.x);
+        position.y=Math.max(0,origin.top+moveEvent.clientY-origin.y);
+        button.style.left=`${position.x}px`;button.style.top=`${position.y}px`;
+        renderGraphEdges(svg);
+      };
+      const up=()=>{
+        button.removeEventListener('pointermove',move);
+        button.removeEventListener('pointerup',up);
+        button.removeEventListener('pointercancel',up);
+        node.position={x:Math.round(position.x),y:Math.round(position.y)};
+        selectedNodeId=node.id;saveProject();renderNodeInspector();
+      };
+      button.addEventListener('pointermove',move);
+      button.addEventListener('pointerup',up);
+      button.addEventListener('pointercancel',up);
+    });
+    flow.append(button);
+    const item=document.createElement('button');item.textContent=`${node.title} · ${node.type}`;
+    item.classList.toggle('selected',node.id===selectedNodeId);
+    item.addEventListener('click',()=>{selectedNodeId=node.id;renderStory();});list.append(item);
+  });
+  renderGraphEdges(svg);
   renderNodeInspector();
 }
 function renderNodeInspector():void {
