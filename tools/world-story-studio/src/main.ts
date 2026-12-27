@@ -440,29 +440,39 @@ function validateStoryUi():void {
   for(const message of errors){const li=document.createElement('li');li.textContent=message;list.append(li);}
   if(!errors.length){const li=document.createElement('li');li.textContent='Граф прошёл базовую проверку достижимости. Серверная проверка ещё не подключена.';list.append(li);}
 }
-function renderProjectValidation():void {
-  const list=$('#project-validation-list');list.replaceChildren();
+function collectProjectErrors():string[] {
   const items:string[]=[];
-  if(!currentMap)items.push('Карта не загружена.');
-  else{
-    const ids=new Set(currentMap.objects.map(item=>item.id));
-    for(const rule of rules)if(!ids.has(rule.objectId))items.push(`Правило ссылается на отсутствующий объект ${rule.objectId}.`);
-    for(const rule of rules)for(const value of [rule.visibleWhen,rule.spawnWhen,rule.interactionWhen,rule.variantWhen]){
+  if(!currentMap){items.push('Карта не загружена.');return items;}
+  const ids=new Set(currentMap.objects.map(item=>item.id));
+  for(const rule of rules){
+    if(!ids.has(rule.objectId))items.push(`Правило ссылается на отсутствующий объект ${rule.objectId}.`);
+    for(const value of [rule.visibleWhen,rule.spawnWhen,rule.interactionWhen,rule.variantWhen]){
       const parsed=parseCondition(value,story.variables??[]);
       if(parsed.error)items.push(`Объект ${rule.objectId}: ${parsed.error}`);
     }
-    for(const node of story.nodes)for(const edge of node.transitions){
-      const parsed=parseCondition(edge.condition??'',story.variables??[]);
-      if(parsed.error)items.push(`Переход «${edge.label}»: ${parsed.error}`);
-    }
-    if(!items.length)items.push(`Карта «${currentMap.name}»: ${currentMap.objects.length} объектов, ${rules.length} объектов с сюжетными правилами.`);
   }
+  for(const node of story.nodes)for(const edge of node.transitions){
+    const parsed=parseCondition(edge.condition??'',story.variables??[]);
+    if(parsed.error)items.push(`Переход «${edge.label}»: ${parsed.error}`);
+  }
+  return items;
+}
+function renderProjectValidation():void {
+  const list=$('#project-validation-list');list.replaceChildren();
+  const items=collectProjectErrors();
+  if(!items.length&&currentMap)items.push(`Карта «${currentMap.name}»: ${currentMap.objects.length} объектов, ${rules.length} объектов с сюжетными правилами. Ошибок условий не обнаружено.`);
   for(const item of items){const li=document.createElement('li');li.textContent=item;list.append(li);}
 }
 function exportProject():void {
   if(!currentMap)return;
-  const errors=validateStory(story);
-  if(errors.length){validateStoryUi();setStatus('Экспорт остановлен: сначала исправьте ошибки истории.');return;}
+  const errors=[...validateStory(story),...collectProjectErrors()];
+  if(errors.length){
+    validateStoryUi();
+    const list=$('#project-validation-list');list.replaceChildren();
+    for(const error of errors){const li=document.createElement('li');li.textContent=error;list.append(li);}
+    setStatus('Экспорт остановлен: исправьте ошибки проверки проекта.');
+    return;
+  }
   const bundle:StudioProject={schemaVersion:1,mapId:currentMap.id,map:currentMap,story,placementRules:rules};
   const blob=new Blob([JSON.stringify(bundle,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);const link=document.createElement('a');
