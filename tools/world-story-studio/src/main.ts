@@ -12,7 +12,7 @@ import { createEntityDefinition, validateEntityDefinitions, entityLabel, type En
 
 type Mode = 'world' | 'story';
 type Tool = 'select' | 'place' | 'erase';
-interface PlacementRule { objectId: string; entityId?: string; scope: StateScope; visibleWhen: string; spawnWhen: string; interactionWhen: string; variantWhen: string; }
+interface PlacementRule { objectId: string; entityId?: string; scope: StateScope; facing?: 'north'|'east'|'south'|'west'; patrolPath?: {x:number;y:number}[]; visibleWhen: string; spawnWhen: string; interactionWhen: string; variantWhen: string; }
 interface StudioProject { schemaVersion: 1; mapId: string; map: LocationMap; story: StoryDefinition; placementRules: PlacementRule[]; entityDefinitions: EntityDefinition[]; }
 const STORAGE = 'broarena-world-story-studio:project:v1';
 const $ = <T extends HTMLElement>(selector: string) => {
@@ -134,6 +134,11 @@ function drawMap(): void {
     if(img.complete && img.naturalWidth){
       const w=img.width*def.scale,h=img.height*def.scale;
       ctx!.drawImage(img,object.x*TILE+TILE/2-w/2,object.y*TILE+TILE/2+def.offsetY-h/2,w,h);
+    }
+    if(rule?.patrolPath && rule.patrolPath.length){
+      ctx!.save();ctx!.strokeStyle='#e8bd70';ctx!.fillStyle='#f3d59a';ctx!.lineWidth=1.5/zoom;ctx!.setLineDash([3/zoom,2/zoom]);
+      ctx!.beginPath();rule.patrolPath.forEach((point,index)=>{const px=point.x*TILE+TILE/2,py=point.y*TILE+TILE/2;if(index===0)ctx!.moveTo(px,py);else ctx!.lineTo(px,py);});ctx!.stroke();ctx!.setLineDash([]);
+      for(const point of rule.patrolPath){ctx!.beginPath();ctx!.arc(point.x*TILE+TILE/2,point.y*TILE+TILE/2,2.5/zoom,0,Math.PI*2);ctx!.fill();}ctx!.restore();
     }
     if(rule?.visibleWhen || rule?.spawnWhen || rule?.interactionWhen || rule?.variantWhen){
       ctx!.strokeStyle='#d6a65d';ctx!.lineWidth=1/zoom;ctx!.strokeRect(object.x*TILE+1,object.y*TILE+1,TILE-2,TILE-2);
@@ -261,6 +266,24 @@ function renderObjectInspector():void {
   scopeSelect.value=rule.scope??'character';
   scopeSelect.addEventListener('change',()=>{rule!.scope=scopeSelect.value as StateScope;saveProject();renderProjectValidation();});
   scopeLabel.append(scopeSelect);fields.append(scopeLabel);
+  const facingLabel=document.createElement('label');facingLabel.textContent='Направление взгляда';
+  const facingSelect=document.createElement('select');
+  const directions:[NonNullable<PlacementRule['facing']>,string][]=[['south','Вниз'],['north','Вверх'],['west','Влево'],['east','Вправо']];
+  for(const [value,label] of directions){const option=document.createElement('option');option.value=value;option.textContent=label;facingSelect.append(option);}
+  facingSelect.value=rule.facing??'south';
+  facingSelect.addEventListener('change',()=>{rule!.facing=facingSelect.value as PlacementRule['facing'];saveProject();});
+  facingLabel.append(facingSelect);fields.append(facingLabel);
+  const patrolLabel=document.createElement('label');patrolLabel.textContent='Маршрут патруля (x,y; x,y)';
+  const patrolInput=document.createElement('textarea');patrolInput.rows=2;patrolInput.placeholder='Например: 4,5; 8,5; 8,9';
+  patrolInput.value=(rule.patrolPath??[]).map(point=>`${point.x},${point.y}`).join('; ');
+  patrolInput.addEventListener('change',()=>{
+    const raw=patrolInput.value.trim();
+    if(!raw){rule!.patrolPath=[];saveProject();drawMap();renderProjectValidation();return;}
+    const points=raw.split(';').map(part=>part.trim()).filter(Boolean).map(part=>part.split(',').map(value=>Number(value.trim())));
+    if(points.some(point=>point.length!==2||!point.every(Number.isInteger))){setStatus('Маршрут должен содержать целочисленные координаты x,y через точку с запятой.');patrolInput.value=(rule!.patrolPath??[]).map(point=>`${point.x},${point.y}`).join('; ');return;}
+    rule!.patrolPath=points.map(([x,y])=>({x,y}));saveProject();drawMap();renderProjectValidation();
+  });
+  patrolLabel.append(patrolInput);fields.append(patrolLabel);
   for(const [key,labelText] of descriptions){
     fields.append(conditionField(labelText,rule[key],value=>{rule![key]=value;saveProject();drawMap();renderProjectValidation();}));
   }
@@ -518,6 +541,7 @@ function collectProjectErrors():string[] {
     const linkedEntity=rule.entityId?entityDefinitions.find(item=>item.id===rule.entityId):undefined;
     if(rule.entityId&&!linkedEntity)items.push(`Объект ${rule.objectId} ссылается на отсутствующую сущность ${rule.entityId}.`);
     else if(linkedEntity&&linkedObject&&linkedEntity.visual!==linkedObject.type)items.push(`Сущность ${linkedEntity.id} использует визуальный тип ${linkedEntity.visual}, несовместимый с объектом ${linkedObject.type}.`);
+    for(const point of rule.patrolPath??[])if(!Number.isInteger(point.x)||!Number.isInteger(point.y)||point.x<0||point.y<0||point.x>=currentMap.width||point.y>=currentMap.height)items.push(`Маршрут объекта ${rule.objectId} содержит точку вне карты: ${point.x},${point.y}.`);
     for(const value of [rule.visibleWhen,rule.spawnWhen,rule.interactionWhen,rule.variantWhen]){
       const parsed=parseCondition(value,story.variables??[]);
       if(parsed.error)items.push(`Объект ${rule.objectId}: ${parsed.error}`);
