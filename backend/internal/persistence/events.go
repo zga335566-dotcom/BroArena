@@ -70,7 +70,7 @@ func (s *Store) Death(id int64, k world.Key, p world.Position) error {
 				return e
 			}
 		}
-		_, e = tx.Exec("UPDATE characters SET hp=0,x=?,y=? WHERE id=?", p.X, p.Y, id)
+		_, e = tx.Exec("UPDATE characters SET sleep_until=0,hp=0,x=?,y=? WHERE id=?", p.X, p.Y, id)
 		return e
 	})
 }
@@ -83,7 +83,7 @@ func (s *Store) Reset(id int64, p world.Position) error {
 		if !done {
 			p = s.start
 		}
-		if _, e := tx.Exec(`UPDATE characters SET zone=?,x=?,y=?,hp=?,facing=1,skill_points=max(0,level-2),level=max(1,level-1),xp=0,skills='["core"]',active_slot='weapon1',quest='{"smith":"none","slime":"none","husband":"none","metNiece":false}',courage_until=0,revision=revision+1 WHERE id=?`, p.Map, p.X, p.Y, p.HP, id); e != nil {
+		if _, e := tx.Exec(`UPDATE characters SET sleep_until=0,zone=?,x=?,y=?,hp=?,facing=1,skill_points=max(0,level-2),level=max(1,level-1),xp=0,skills='["core"]',active_slot='weapon1',quest='{"smith":"none","slime":"none","husband":"none","metNiece":false}',courage_until=0,revision=revision+1 WHERE id=?`, p.Map, p.X, p.Y, p.HP, id); e != nil {
 			return e
 		}
 		for _, name := range []string{"first-hall", "training-arena"} {

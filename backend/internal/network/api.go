@@ -218,8 +218,8 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request) {
 	case "/api/progression", "/api/progression/learn", "/api/progression/reset", "/api/progression/reset-all":
 		s.progress(w, r, u.ID, u.Nick)
 	case "/api/world/status":
-		if pos, ok := s.engine.Current(u.ID); ok {
-			reply(w, 200, map[string]any{"present": true, "x": pos.X, "y": pos.Y, "hp": pos.HP, "map": pos.Map, "dead": pos.HP <= 0, "facing": pos.Facing})
+		if pos, ok, sleeping := s.engine.Status(u.ID); ok {
+			reply(w, 200, map[string]any{"present": true, "sleeping": sleeping, "x": pos.X, "y": pos.Y, "hp": pos.HP, "map": pos.Map, "dead": pos.HP <= 0, "facing": pos.Facing})
 		} else {
 			reply(w, 200, map[string]bool{"present": false})
 		}
@@ -272,7 +272,7 @@ func (s *Server) account(w http.ResponseWriter, r *http.Request) {
 			fail(w, 500)
 			return
 		}
-		if p, ok := s.engine.Current(u.ID); ok && !stash {
+		if p, ok, _ := s.engine.Status(u.ID); ok && !stash {
 			state["location"] = p
 		}
 		reply(w, 200, state)
@@ -379,6 +379,7 @@ func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "broarena_slow_disconnects_total %d\n", s.slow.Load())
 	e := s.engine
 	fmt.Fprintf(w, "broarena_step_overruns_total %d\nbroarena_checkpoint_ns %d\n", e.Overruns.Load(), e.SaveNS.Load())
+	fmt.Fprintf(w, "broarena_sleeping %d\n", e.Sleeping())
 	fmt.Fprintf(w, "broarena_heap_bytes %d\nbroarena_players %d\nbroarena_ticks_total %d\nbroarena_step_ns %d\nbroarena_publish_ns %d\nbroarena_write_ns %d\nbroarena_drops_total %d\nbroarena_ws_errors_total %d\nbroarena_save_errors_total %d\nbroarena_db_wait_total %d\nbroarena_db_wait_seconds_total %f\n", mem.HeapAlloc, e.Online(), e.Ticks.Load(), e.StepNS.Load(), e.PublishNS.Load(), s.writeNS.Load(), e.Drops.Load(), s.wsErrors.Load(), e.SaveErrors.Load(), db.WaitCount, db.WaitDuration.Seconds())
 }
 func (s *Server) socket(w http.ResponseWriter, r *http.Request) {

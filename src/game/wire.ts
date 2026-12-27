@@ -11,7 +11,7 @@ export function inputPacket(seq:number,data:InputCommand){
  return bytes;
 }
 
-type Row=[number,number,number,number,string?,Actor['weapon']?,string?,number?,number?];
+type Row=[number,number,number,number,string?,Actor['weapon']?,string?,number?,number?,boolean?];
 type Update=Entity|[string,number,number,number,number];
 type Packet=[number,number,number,number,string,number,number,number,number,number,Row[]|null,number[]|null,Update[]|null,string[]|null,Frame['raid']|null,number?];
 
@@ -28,12 +28,12 @@ export class Replica {
    }else if(base!==this.tick||tick<=base)throw Error('Invalid delta baseline');
    for(const id of removed??[])this.actors.delete(id);
    for(const row of players??[]){
-     const [id,x,y,facing,nick,weapon,map,hp,rewards]=row;
+     const [id,x,y,facing,nick,weapon,map,hp,rewards,sleeping=false]=row;
      if(row.length===4){
        const prev=this.actors.get(id);
        if(!prev)throw Error('Missing player');
        this.actors.set(id,{...prev,x,y,facing});
-     }else this.actors.set(id,{id,x,y,facing,nick,weapon,map,hp,rewards} as Actor);
+     }else this.actors.set(id,{id,x,y,facing,nick,weapon,map,hp,rewards,sleeping} as Actor);
    }
    for(const id of gone??[])this.objects.delete(id);
    for(const o of updates??[]){

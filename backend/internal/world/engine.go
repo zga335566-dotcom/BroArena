@@ -27,6 +27,8 @@ type Client struct {
 	Done   chan struct{}
 }
 type Engine struct {
+	sleepers                                    map[int64]*sleeper
+	saveMu                                      sync.Mutex
 	workers                                     sync.WaitGroup
 	SaveNS, Overruns                            atomic.Int64
 	updates                                     [64]sync.Mutex
@@ -43,13 +45,16 @@ type Engine struct {
 }
 
 func New(maps Catalog, db Storage) *Engine {
-	return &Engine{Maps: maps, db: db, recent: map[int64]combatant{}, zones: map[Key]*Zone{}, active: map[int64]*Client{}, pending: map[int64]Position{}}
+	return &Engine{sleepers: map[int64]*sleeper{}, Maps: maps, db: db, recent: map[int64]combatant{}, zones: map[Key]*Zone{}, active: map[int64]*Client{}, pending: map[int64]Position{}}
 }
 func (e *Engine) count() int  { return len(e.active) }
 func (e *Engine) Online() int { e.mu.Lock(); defer e.mu.Unlock(); return e.count() }
 
 // Join never accepts a destination or party ID from the network.
 func (e *Engine) Join(id int64, nick string) (*Client, error) {
+	return e.join(id, nick, false)
+}
+func (e *Engine) join(id int64, nick string, restore bool) (*Client, error) {
 	if id <= 0 {
 		return nil, ErrDenied
 	}
@@ -70,16 +75,40 @@ func (e *Engine) Join(id int64, nick string) (*Client, error) {
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.closed || e.count() >= 2048 {
+	if e.closed || !restore && e.active[id] == nil && e.count() >= 2048 {
 		return nil, ErrDenied
 	}
+	now := time.Now().UnixMilli()
+	if restore && (e.active[id] != nil || e.sleepers[id] != nil) {
+		return nil, nil
+	}
 	if old := e.active[id]; old != nil {
-		e.leaveLocked(old)
+		z := e.zones[old.Key]
+		z.mu.Lock()
+		defer z.mu.Unlock()
+		close(old.Done)
+		return e.attach(z, z.Players[id], nick), nil
+	}
+	if s := e.sleepers[id]; s != nil {
+		z := s.z
+		z.mu.Lock()
+		if s.p.SleepUntil > time.Now().UnixMilli() && s.p.HP > 0 && z.Players[id] == s.p {
+			defer z.mu.Unlock()
+			return e.attach(z, s.p, nick), nil
+		}
+		e.finishSleep(s)
+		z.mu.Unlock()
 	}
 	if saved, ok := e.pending[id]; ok && saved.Map == p.Map {
 		p = saved
 	} else if last, ok := e.flushing[id]; ok && last.Map == p.Map {
 		p = last
+	}
+	if restore && (p.SleepUntil <= now || p.HP <= 0) {
+		return nil, nil
+	}
+	if !restore {
+		p.SleepUntil = 0
 	}
 	m := e.Maps[p.Map]
 	if m == nil {
@@ -121,10 +150,15 @@ func (e *Engine) Join(id int64, nick string) (*Client, error) {
 	z.Players[id] = &Player{ID: id, Nick: nick, Position: p, Weapon: weapon, gear: gear, combatant: e.recent[id]}
 	z.Players[id].HP = min(p.HP, z.Players[id].maxHealth())
 	delete(e.recent, id)
-	c := &Client{id, key, make(chan Input, 8), make(chan *Snapshot, 1), make(chan struct{})}
-	e.active[id] = c
-	z.clients[id] = c
-	return c, nil
+	actor := z.Players[id]
+	actor.buried = p.HP <= 0
+	if restore {
+		actor.Sleeping = true
+		actor.sleepSafe = z.protected(point{X: p.X, Y: p.Y})
+		e.sleepers[id] = &sleeper{z, actor}
+		return nil, nil
+	}
+	return e.attach(z, actor, nick), nil
 }
 func (e *Engine) drop(c *Client) {
 	if e.active[c.ID] != c {
@@ -142,6 +176,9 @@ func (e *Engine) drop(c *Client) {
 	delete(z.Players, c.ID)
 	delete(e.active, c.ID)
 	close(c.Done)
+	z.scheduleRetirement()
+}
+func (z *Zone) scheduleRetirement() {
 	if len(z.Players) == 0 && z.raid != nil {
 		z.expire = max(z.raid.Ends, time.Now().UnixMilli()+5000)
 	} else if len(z.Players) == 0 && z.persistent() {
@@ -150,16 +187,50 @@ func (e *Engine) drop(c *Client) {
 		z.expire = time.Now().UnixMilli()
 	}
 }
-func (e *Engine) Leave(c *Client) { e.mu.Lock(); defer e.mu.Unlock(); e.leaveLocked(c) }
-
-func (e *Engine) leaveLocked(c *Client) {
-	if e.active[c.ID] != c {
+func (e *Engine) Leave(c *Client) {
+	gate := &e.updates[c.ID%64]
+	gate.Lock()
+	defer gate.Unlock()
+	e.mu.Lock()
+	pos, save := e.leaveLocked(c)
+	if !save {
+		e.mu.Unlock()
 		return
+	}
+	// Order this write after older checkpoints without holding the registry
+	// during disk I/O. The character gate remains locked through the write.
+	e.saveMu.Lock()
+	e.mu.Unlock()
+	err := e.db.Save(map[int64]Position{c.ID: pos})
+	e.saveMu.Unlock()
+	if err != nil {
+		e.SaveErrors.Add(1)
+		slog.Error("sleep checkpoint failed", "id", c.ID)
+	}
+}
+
+func (e *Engine) leaveLocked(c *Client) (Position, bool) {
+	if e.active[c.ID] != c {
+		return Position{}, false
 	}
 	z := e.zones[c.Key]
 	z.mu.Lock()
-	defer z.mu.Unlock()
-	e.drop(c)
+	p := z.Players[c.ID]
+	if p.HP <= 0 {
+		e.drop(c)
+		z.mu.Unlock()
+		return Position{}, false
+	}
+	delete(z.clients, c.ID)
+	delete(e.active, c.ID)
+	close(c.Done)
+	p.stopInput()
+	p.SleepUntil, p.sleepSafe = z.deadline(p, time.Now().UnixMilli())
+	p.Sleeping = true
+	e.sleepers[c.ID] = &sleeper{z, p}
+	pos := p.Position
+	z.mu.Unlock()
+	return pos, true
 }
 
 // Lock order: registry -> zone writer -> zone simulation. Ticks and network
@@ -202,6 +273,7 @@ func (e *Engine) simulateZone(z *Zone) {
 			}
 			if z.expire == 0 || time.Now().UnixMilli() < z.expire {
 				now := time.Now()
+				z.removeExpired(now.UnixMilli())
 				for id, c := range z.clients {
 					p := z.Players[id]
 					for n := len(c.Inputs); n > 0; n-- {
@@ -348,6 +420,7 @@ func (e *Engine) saveEvents(z *Zone) {
 }
 func (e *Engine) flush() error {
 	e.mu.Lock()
+	e.collectSleepers(time.Now().UnixMilli())
 	zones := make([]*Zone, 0, len(e.zones))
 	for _, z := range e.zones {
 		zones = append(zones, z)
@@ -369,7 +442,7 @@ func (e *Engine) flush() error {
 			e.mu.Lock()
 			z.writer.Lock()
 			z.mu.Lock()
-			if !z.retired && z.expire == expiry && len(z.clients) == 0 {
+			if !z.retired && z.expire == expiry && len(z.Players) == 0 {
 				if err = e.persist(z, true); err == nil {
 					e.retire(z)
 				} else {
@@ -390,18 +463,26 @@ func (e *Engine) flush() error {
 	for _, z := range e.zones {
 		z.mu.Lock()
 		for id, p := range z.Players {
-			e.pending[id] = p.Position
+			pos := p.Position
+			if !p.Sleeping && p.HP > 0 {
+				pos.SleepUntil, _ = z.deadline(p, time.Now().UnixMilli())
+			}
+			e.pending[id] = pos
 		}
 		z.mu.Unlock()
 	}
 	batch := e.pending
 	e.flushing = batch
 	e.pending = map[int64]Position{}
+	if len(batch) > 0 {
+		e.saveMu.Lock()
+	}
 	e.mu.Unlock()
 	if len(batch) == 0 {
 		return result
 	}
 	err := e.db.Save(batch)
+	e.saveMu.Unlock()
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.flushing = nil

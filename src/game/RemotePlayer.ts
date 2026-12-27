@@ -177,9 +177,9 @@ export class RemotePlayer {
 
   private emitSleepZ(scene: Phaser.Scene): void {
     if (scene.time.now < this.nextSleepZAt) return;
-    this.nextSleepZAt = scene.time.now + 700;
+    this.nextSleepZAt = scene.time.now + 1400;
     const zoom = scene.cameras.main.zoom || 1;
-    const letter = scene.add.text(this.sprite.x + 8, this.sprite.y - 18, 'Z', {
+    const letter = scene.add.text(this.sprite.x + 8, this.sprite.y - 20, 'ZZZ', {
       fontFamily: 'Trebuchet MS, Segoe UI, sans-serif',
       fontSize: '12px',
       fontStyle: 'bold',

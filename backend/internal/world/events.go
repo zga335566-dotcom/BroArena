@@ -1,5 +1,7 @@
 package world
 
+import "time"
+
 type Events interface {
 	Reward(Key, []byte, map[int64]int) error
 	Death(int64, Key, Position) error
@@ -17,6 +19,10 @@ func (e *Engine) Reset(id int64) error {
 	}
 	db, ok := e.db.(Events)
 	if !ok {
+		return ErrDenied
+	}
+	e.collectSleepers(time.Now().UnixMilli())
+	if e.sleepers[id] != nil {
 		return ErrDenied
 	}
 	c := e.active[id]

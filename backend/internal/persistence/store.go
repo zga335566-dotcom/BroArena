@@ -148,16 +148,34 @@ func (s *Store) Nickname(id int64, name string) error {
 func (s *Store) Load(id int64) (world.Position, int64, error) {
 	var p world.Position
 	var party int64
-	e := s.db.QueryRow("SELECT zone,x,y,hp,facing,coalesce(party,0) FROM characters LEFT JOIN members ON character=id WHERE id=?", id).Scan(&p.Map, &p.X, &p.Y, &p.HP, &p.Facing, &party)
+	e := s.db.QueryRow("SELECT zone,x,y,hp,facing,sleep_until,coalesce(party,0) FROM characters LEFT JOIN members ON character=id WHERE id=?", id).Scan(&p.Map, &p.X, &p.Y, &p.HP, &p.Facing, &p.SleepUntil, &party)
 	return p, party, e
 }
 func (s *Store) Save(players map[int64]world.Position) error {
 	return s.transaction(func(tx *sql.Tx) error {
 		for id, p := range players {
-			if _, e := tx.Exec("UPDATE characters SET x=?,y=?,hp=?,facing=? WHERE id=? AND zone=? AND hp>0", p.X, p.Y, p.HP, p.Facing, id, p.Map); e != nil {
+			if _, e := tx.Exec("UPDATE characters SET x=?,y=?,hp=?,facing=?,sleep_until=? WHERE id=? AND zone=? AND hp>0", p.X, p.Y, p.HP, p.Facing, p.SleepUntil, id, p.Map); e != nil {
 				return e
 			}
 		}
 		return nil
 	})
+}
+
+func (s *Store) Sleepers(now int64) (map[int64]string, error) {
+	rows, err := s.db.Query("SELECT c.id,a.nick FROM characters c JOIN accounts a ON c.id=a.id WHERE sleep_until>? AND hp>0 AND a.nick IS NOT NULL", now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var nick string
+		if err = rows.Scan(&id, &nick); err != nil {
+			return nil, err
+		}
+		out[id] = nick
+	}
+	return out, rows.Err()
 }

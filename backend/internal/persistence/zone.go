@@ -102,7 +102,7 @@ func (s *Store) Travel(id int64, k world.Key, pos world.Position, state []byte) 
 				}
 			}
 		}
-		r, e := tx.Exec("UPDATE characters SET zone=?,x=?,y=?,hp=?,facing=?,tutorial_done=max(tutorial_done,?),revision=revision+1 WHERE id=? AND zone=?", pos.Map, pos.X, pos.Y, pos.HP, pos.Facing, graduate, id, k.Map)
+		r, e := tx.Exec("UPDATE characters SET sleep_until=0,zone=?,x=?,y=?,hp=?,facing=?,tutorial_done=max(tutorial_done,?),revision=revision+1 WHERE id=? AND zone=?", pos.Map, pos.X, pos.Y, pos.HP, pos.Facing, graduate, id, k.Map)
 		if e != nil {
 			return e
 		}

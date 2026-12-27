@@ -63,14 +63,14 @@ func (s *replication) encode(f *world.Snapshot, id int64) ([]byte, error) {
 		if j < len(old.Players) && old.Players[j].ID == p.ID {
 			q := old.Players[j]
 			j++
-			if p.Nick == q.Nick && p.Weapon == q.Weapon && p.Map == q.Map && p.HP == q.HP && p.Rewards == q.Rewards {
+			if p.Nick == q.Nick && p.Weapon == q.Weapon && p.Map == q.Map && p.HP == q.HP && p.Rewards == q.Rewards && p.Sleeping == q.Sleeping {
 				if p.X != q.X || p.Y != q.Y || p.Facing != q.Facing {
 					changed = append(changed, []any{p.ID, float32(p.X), float32(p.Y), p.Facing})
 				}
 				continue
 			}
 		}
-		changed = append(changed, []any{p.ID, float32(p.X), float32(p.Y), p.Facing, p.Nick, p.Weapon, p.Map, p.HP, p.Rewards})
+		changed = append(changed, []any{p.ID, float32(p.X), float32(p.Y), p.Facing, p.Nick, p.Weapon, p.Map, p.HP, p.Rewards, p.Sleeping})
 	}
 	for _, q := range old.Players[j:] {
 		removed = append(removed, q.ID)

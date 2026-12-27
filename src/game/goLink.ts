@@ -105,7 +105,7 @@ export class GoLink {
           const prev=prior.get(p.id);
           const dt=prev?.sampleTime?Math.max(.016,(f.t-prev.sampleTime)/1000):1;
           const vx=prev?(p.x-prev.x)/dt:0,vy=prev?(p.y-prev.y)/dt:0;
-          players.push({...p,sampleTime:f.t,vx,vy,moving:Math.hypot(vx,vy)>1,login:String(p.id),sleeping:false,alive:p.hp>0});
+          players.push({...p,sampleTime:f.t,vx,vy,moving:Math.hypot(vx,vy)>1,login:String(p.id),sleeping:!!p.sleeping,alive:p.hp>0});
         }
         let raid:RaidState|undefined;
         const r=f.raid;

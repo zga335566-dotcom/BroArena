@@ -118,13 +118,16 @@ func (m *Map) walk(x, y float64) bool {
 }
 
 type Position struct {
-	Map    string  `json:"map"`
-	X      float64 `json:"x"`
-	Y      float64 `json:"y"`
-	HP     int     `json:"hp"`
-	Facing int     `json:"facing"`
+	SleepUntil int64   `json:"-"`
+	Map        string  `json:"map"`
+	X          float64 `json:"x"`
+	Y          float64 `json:"y"`
+	HP         int     `json:"hp"`
+	Facing     int     `json:"facing"`
 }
 type Player struct {
+	Sleeping          bool `json:"sleeping"`
+	sleepSafe         bool
 	MoveSeq           uint64 `json:"-"`
 	MoveTick          uint64 `json:"-"`
 	gear              Gear
@@ -151,7 +154,7 @@ type Input struct {
 
 func (p *Player) Apply(i Input, now time.Time) bool {
 	n := math.Hypot(i.DX, i.DY)
-	if i.Type != "move" || i.Seq <= p.Ack || i.Seq > 1<<53-1 || math.IsNaN(n) || math.Abs(i.DX) > 1 || math.Abs(i.DY) > 1 || p.HP <= 0 {
+	if p.Sleeping || i.Type != "move" || i.Seq <= p.Ack || i.Seq > 1<<53-1 || math.IsNaN(n) || math.Abs(i.DX) > 1 || math.Abs(i.DY) > 1 || p.HP <= 0 {
 		return false
 	}
 	p.dx, p.dy = i.DX/math.Max(1, n), i.DY/math.Max(1, n)
@@ -177,6 +180,9 @@ const Step = time.Second / 30
 func (z *Zone) Advance(now time.Time) {
 	z.Tick++
 	for _, p := range z.Players {
+		if p.Sleeping {
+			continue
+		}
 		if now.Sub(p.last) > 300*time.Millisecond || p.HP <= 0 || p.casting != nil || p.effects.Root > now.UnixMilli() {
 			continue
 		}

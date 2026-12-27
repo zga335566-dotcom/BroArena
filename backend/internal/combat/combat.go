@@ -121,7 +121,8 @@ func (e *Effects) Tick(now int64) int {
 }
 
 type Target struct {
-	Defense int `json:"-"`
+	Sleeping bool `json:"-"`
+	Defense  int  `json:"-"`
 	Point
 	ID      int64   `json:"id"`
 	HP      int     `json:"hp"`
@@ -270,12 +271,12 @@ type Shot struct {
 	Weapon    string  `json:"weapon"`
 	Attack    Attack  `json:"-"`
 	remaining float64
-	hit       map[int64]bool
+	hit       map[contactID]bool
 }
 
 func (a Attack) Fire(id int64, origin, aim Point) Shot {
 	origin.Y += 4
-	return Shot{origin, id, origin.Angle(aim), a.ID, a, a.Speed * float64(a.Life) / 1000, map[int64]bool{}}
+	return Shot{origin, id, origin.Angle(aim), a.ID, a, a.Speed * float64(a.Life) / 1000, map[contactID]bool{}}
 }
 
 type Contact struct {
@@ -284,12 +285,20 @@ type Contact struct {
 	Point
 }
 
+// Raid goblins and characters have independent numeric ID spaces.
+type contactID struct {
+	id          int64
+	raidSleeper bool
+}
+
+func (t *Target) contactID() contactID { return contactID{t.ID, t.Sleeping} }
+
 // Fly sweeps the full segment including the terminal frame and sorts contacts by distance.
 func (s *Shot) Fly(seconds float64, targets []*Target) ([]Contact, bool) {
 	step := min(s.remaining, s.Attack.Speed*seconds)
 	var contacts []Contact
 	for _, t := range targets {
-		if t.HP <= 0 || s.hit[t.ID] {
+		if t.HP <= 0 || s.hit[t.contactID()] {
 			continue
 		}
 		rx, ry, offset := 12., 12., 0.
@@ -315,7 +324,7 @@ func (s *Shot) Fly(seconds float64, targets []*Target) ([]Contact, bool) {
 			break
 		}
 		accepted = append(accepted, c)
-		s.hit[c.Target.ID] = true
+		s.hit[c.Target.contactID()] = true
 		if c.Target.Boss || s.Weapon != "crossbow" || len(s.hit) == 2 {
 			s.remaining = 0
 			break

@@ -55,6 +55,9 @@ func run() error {
 		}
 	}
 	srv := http.Server{Addr: *addr, Handler: handler, ReadHeaderTimeout: 4 * time.Second, ReadTimeout: 8 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
+	if err = engine.RestoreOffline(); err != nil {
+		return err
+	}
 	done := make(chan error, 1)
 	go func() { done <- engine.Run(ctx) }()
 	serving := make(chan error, 1)

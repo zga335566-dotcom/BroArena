@@ -41,7 +41,7 @@ type bucket struct {
 // Rebuild moving memberships once per publish. An absent entity is no longer
 // visible, not necessarily dead. No per-client history or exit events required.
 func (z *Zone) views(now time.Time, emit func(int64, *Snapshot)) {
-	if len(z.Players) == 0 {
+	if len(z.Players) == 0 || z.runtime != nil && len(z.clients) == 0 {
 		return
 	}
 	small := z.Terrain != nil && z.Terrain.Width*16 <= margin*cellSize && z.Terrain.Height*16 <= margin*cellSize
@@ -59,6 +59,9 @@ func (z *Zone) views(now time.Time, emit func(int64, *Snapshot)) {
 		return b
 	}
 	for _, p := range z.Players {
+		if p.Sleeping && p.SleepUntil <= now.UnixMilli() {
+			continue
+		}
 		b := get(p.X, p.Y)
 		b.players = append(b.players, p)
 	}
@@ -104,7 +107,9 @@ func (z *Zone) views(now time.Time, emit func(int64, *Snapshot)) {
 		sort.Slice(frame.Players, func(i, j int) bool { return frame.Players[i].ID < frame.Players[j].ID })
 		sort.Slice(frame.Objects, func(i, j int) bool { return frame.Objects[i].ID < frame.Objects[j].ID })
 		for _, p := range observers.players {
-			emit(p.ID, frame)
+			if !p.Sleeping {
+				emit(p.ID, frame)
+			}
 		}
 	}
 }

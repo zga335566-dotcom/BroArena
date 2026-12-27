@@ -26,6 +26,12 @@ func (e *Engine) changePlayer(id int64, commit func() (func(*Player), error)) er
 	gate := &e.updates[id%64]
 	gate.Lock()
 	defer gate.Unlock()
+	e.mu.Lock()
+	sleeping := e.sleepers[id] != nil
+	e.mu.Unlock()
+	if sleeping {
+		return ErrDenied
+	}
 	apply, err := commit()
 	if err != nil {
 		return err
@@ -78,6 +84,9 @@ func (p *Player) target() *combat.Target {
 }
 func (p *Player) syncTarget(t *combat.Target) { p.X, p.Y, p.HP, p.effects = t.X, t.Y, t.HP, t.Effects }
 func (z *Zone) command(p *Player, i Input, stamp time.Time) bool {
+	if p.Sleeping {
+		return false
+	}
 	if i.Type == "move" {
 		if !p.Apply(i, stamp) {
 			return false
@@ -134,7 +143,9 @@ func (z *Zone) command(p *Player, i Input, stamp time.Time) bool {
 			return false
 		}
 		if z.raid != nil {
-			z.raid.Pierce(now, t, aim, a)
+			sleepers := z.raidTargets(true)
+			z.raid.Pierce(now, t, aim, a, sleepers...)
+			z.syncRaid(sleepers)
 		} else {
 			z.pierce(p, aim, now)
 		}
@@ -151,8 +162,12 @@ func (z *Zone) command(p *Player, i Input, stamp time.Time) bool {
 			return false
 		}
 		return p.cooldown(w, now)
-	} else if !z.raid.Strike(now, t, a, aim) {
-		return false
+	} else {
+		sleepers := z.raidTargets(true)
+		if !z.raid.Strike(now, t, a, aim, sleepers...) {
+			return false
+		}
+		z.syncRaid(sleepers)
 	}
 	p.syncTarget(t)
 	return p.cooldown(w, now)
@@ -164,23 +179,32 @@ func (p *Player) cooldown(w combat.Weapon, now int64) bool {
 	p.ready[w.ID] = now + int64(w.Cast+w.Cooldown)
 	return true
 }
-func (z *Zone) raidStep(now int64) {
-	live := make([]*combat.Target, 0, len(z.Players))
+func (z *Zone) raidTargets(onlySleeping bool) []*combat.Target {
+	var targets []*combat.Target
 	for _, p := range z.Players {
-		if p.HP > 0 {
-			live = append(live, p.target())
+		if p.HP > 0 && (!onlySleeping || p.Sleeping) {
+			t := p.target()
+			t.Sleeping = p.Sleeping
+			targets = append(targets, t)
 		}
 	}
-	sort.Slice(live, func(i, j int) bool { return live[i].ID < live[j].ID })
+	sort.Slice(targets, func(i, j int) bool { return targets[i].ID < targets[j].ID })
+	return targets
+}
+func (z *Zone) syncRaid(targets []*combat.Target) {
+	for _, t := range targets {
+		z.Players[t.ID].syncTarget(t)
+	}
+}
+func (z *Zone) raidStep(now int64) {
+	live := z.raidTargets(false)
 	for _, t := range live {
 		p := z.Players[t.ID]
 		if c := p.casting; c != nil && now >= c.at {
-			z.raid.Strike(now, t, c.attack, c.aim)
+			z.raid.Strike(now, t, c.attack, c.aim, live...)
 			p.casting = nil
 		}
 	}
 	z.raid.Tick(now, Step.Seconds(), live)
-	for _, t := range live {
-		z.Players[t.ID].syncTarget(t)
-	}
+	z.syncRaid(live)
 }

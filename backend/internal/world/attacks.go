@@ -34,8 +34,11 @@ func (z *Zone) targets(owner int64, pt point, r float64) []*combat.Target {
 			}
 		}
 	}
-	if owner < 0 || z.Key.Map == "common-hall" {
+	if owner < 0 || z.Key.Map == "common-hall" || z.Key.Map == "dense-forest" {
 		for _, p := range z.Players {
+			if owner >= 0 && z.Key.Map != "common-hall" && !p.Sleeping {
+				continue
+			}
 			if p.ID != owner && p.HP > 0 && math.Hypot(p.X-pt.X, p.Y-pt.Y) < r && !z.protected(point{X: p.X, Y: p.Y}) {
 				list = append(list, p.target())
 			}

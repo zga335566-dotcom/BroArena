@@ -10,7 +10,22 @@ const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE||'pl
 const dir=await mkdtemp(path.join(tmpdir(),'broarena-game-'))
 const db=path.join(dir,'qa.sqlite')
 const addr='127.0.0.1:43187',url='http://'+addr
-const child=spawn(path.resolve(process.platform==='win32'?'broarena.exe':'broarena'),['-addr',addr,'-origin',url,'-db',db,'-root','../dist'],{windowsHide:true,stdio:'inherit'})
+const start=()=>spawn(path.resolve(process.platform==='win32'?'broarena.exe':'broarena'),['-addr',addr,'-origin',url,'-db',db,'-root','../dist'],{windowsHide:true,stdio:'inherit'})
+let child=start()
+async function relocate(sql,query){
+ // The previous zone keeps its actual players after a disconnect. Change
+ // fixtures only while the isolated server is stopped.
+ const stopped=new Promise(resolve=>child.once('exit',resolve))
+ child.kill()
+ await stopped
+ sql.exec(query+';UPDATE characters SET sleep_until=0')
+ child=start()
+ for(let i=0;i<100;i++){
+   if(await fetch(url+'/health').then(r=>r.ok).catch(()=>false))return
+   await new Promise(resolve=>setTimeout(resolve,50))
+ }
+ throw Error('server did not restart')
+}
 let browser
 const errors=[]
 try{
@@ -21,6 +36,7 @@ try{
  page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
  page.on('response',r=>{if(r.status()>=400){console.log('HTTP',r.status(),r.url());errors.push(r.status())}})
  let f
+ page.on('framenavigated',frame=>{if(frame===page.mainFrame())f=undefined})
  page.on('websocket',s=>{
  const replica=new Replica()
  s.on('framereceived',e=>{if(e.payload.length!==5)f=replica.read(e.payload)})
@@ -71,7 +87,7 @@ try{
  await a.page.goto('about:blank')
  await a.page.waitForTimeout(2500)
  const sql=new DatabaseSync(db)
- sql.exec("UPDATE characters SET zone='training-arena',x=296,y=296,level=3,skill_points=1,skills='[\"core\",\"up1\"]';UPDATE items SET weapon='bow'")
+ await relocate(sql,"UPDATE characters SET zone='training-arena',x=296,y=296,level=3,skill_points=1,skills='[\"core\",\"up1\"]';UPDATE items SET weapon='bow'")
  await a.page.goto(url)
  await a.wait(f=>f.players[0].map==='training-arena')
  await a.page.waitForTimeout(450)
@@ -168,12 +184,35 @@ try{
  console.log('OK binary reconnect')
  await a.page.goto('about:blank')
  await a.page.waitForTimeout(2500)
- sql.exec("UPDATE characters SET zone='dense-forest',x=776,y=3208,tutorial_done=1;UPDATE items SET weapon='firestaff'")
+ await relocate(sql,"UPDATE characters SET zone='dense-forest',x=776,y=3208,tutorial_done=1;UPDATE items SET weapon='firestaff'")
+ await a.page.goto(url)
+ await b.page.goto(url)
+ await a.wait(f=>f.players.length===2)
+ await b.page.goto('about:blank')
+ const sleeping=f=>f.players.length===2&&f.players.some(p=>p.nick==='Bravo'&&p.sleeping)
+ await a.wait(sleeping)
+ const zzz=()=>window.qaGame?.scene.getScenes(true)[0]?.children.list.some(o=>o.text==='ZZZ')
+ await a.page.waitForFunction(zzz)
+ const deadline=()=>sql.prepare("SELECT sleep_until FROM characters JOIN accounts USING(id) WHERE nick='Bravo'").get().sleep_until
+ const until=deadline()
+ assert.ok(until>Date.now()+20000&&until<=Date.now()+30000)
+ await b.page.goto(url)
+ await a.wait(f=>f.players.length===2&&f.players.every(p=>!p.sleeping))
+ await a.page.waitForFunction(()=>!window.qaGame.scene.getScenes(true)[0].children.list.some(o=>o.text==='ZZZ'))
+ await b.page.goto('about:blank')
+ await a.wait(sleeping)
+ assert.equal(deadline(),until)
+ await a.page.waitForTimeout(Math.max(0,until-Date.now()-1000))
+ await a.wait(f=>f.players.length===1)
+ assert.ok(Date.now()>=until&&Date.now()<until+3000)
+ console.log('OK binary sleep, Phaser ZZZ, reconnect, unchanged deadline and 30s expiry')
+ await a.page.goto('about:blank')
  sql.close()
  for(const {page,wait} of [a,b]){
  await page.goto(url)
  await wait(f=>f.players[0].map==='dense-forest')
  await page.waitForTimeout(350)
+ console.log('portal position',(await wait(f=>f.players.some(p=>p.id===f.self))).players.map(p=>[p.nick,p.x,p.y]))
  await page.mouse.click(672,354)
  if(page===a.page){
    await page.evaluate(()=>{

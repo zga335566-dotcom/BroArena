@@ -229,7 +229,7 @@ func (z *Zone) simulate(now int64) {
 	for id, o := range z.Objects {
 		if o.Kind == "heal" {
 			for _, p := range z.Players {
-				if p.HP > 0 && math.Hypot(p.X-o.X, p.Y-o.Y) <= 14 {
+				if !p.Sleeping && p.HP > 0 && math.Hypot(p.X-o.X, p.Y-o.Y) <= 14 {
 					p.HP = min(p.maxHealth(), p.HP+20)
 					delete(z.Objects, id)
 					break
@@ -258,7 +258,11 @@ func (z *Zone) simulate(now int64) {
 		if p.HP <= 0 {
 			continue
 		}
-		p.HP = max(0, p.HP-p.effects.Tick(now))
+		damage := p.effects.Tick(now)
+		if p.Sleeping && p.sleepSafe {
+			continue
+		}
+		p.HP = max(0, p.HP-damage)
 		if c := p.casting; c != nil && now >= c.at {
 			p.casting = nil
 			if p.HP > 0 {
@@ -485,4 +489,9 @@ func (z *Zone) think(m *monster, p *Player, d float64, now int64) {
 	}
 	p.hurt(n)
 }
-func (p *Player) hurt(n int) { p.HP = max(0, p.HP-max(1, n+p.effects.Bleed-p.gear.Defense)) }
+func (p *Player) hurt(n int) {
+	if p.Sleeping && p.sleepSafe {
+		return
+	}
+	p.HP = max(0, p.HP-max(1, n+p.effects.Bleed-p.gear.Defense))
+}

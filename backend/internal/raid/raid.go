@@ -141,6 +141,15 @@ func (r *Raid) targets() []*Target {
 	}
 	return append(all, &r.Boss)
 }
+func (r *Raid) attackTargets(owner int64, players []*Target) []*Target {
+	all := r.targets()
+	for _, p := range players {
+		if p.Sleeping && p.ID != owner && p.HP > 0 {
+			all = append(all, p)
+		}
+	}
+	return all
+}
 func (r *Raid) hit(a combat.Attack, t *Target, all []*Target, now int64, p *Target) {
 	result := a.Hit(t, all, now)
 	if result.Interrupt && t.Boss {
@@ -152,7 +161,7 @@ func (r *Raid) hit(a combat.Attack, t *Target, all []*Target, now int64, p *Targ
 }
 
 // Strike receives a server-equipped weapon after cooldown and cast validation.
-func (r *Raid) Strike(now int64, p *Target, a combat.Attack, aim Point) bool {
+func (r *Raid) Strike(now int64, p *Target, a combat.Attack, aim Point, players ...*Target) bool {
 	if p.HP <= 0 || r.Ends != 0 {
 		return false
 	}
@@ -179,7 +188,7 @@ func (r *Raid) Strike(now int64, p *Target, a combat.Attack, aim Point) bool {
 					p.Point = next
 				}
 			}
-			all := r.targets()
+			all := r.attackTargets(p.ID, players)
 			for _, t := range a.Melee(p.Point, aim, all) {
 				r.hit(a, t, all, now, p)
 			}
@@ -188,13 +197,13 @@ func (r *Raid) Strike(now int64, p *Target, a combat.Attack, aim Point) bool {
 	}
 	return true
 }
-func (r *Raid) Pierce(now int64, p *Target, aim Point, a combat.Attack) {
+func (r *Raid) Pierce(now int64, p *Target, aim Point, a combat.Attack, players ...*Target) {
 	if p.HP <= 0 || r.Ends != 0 || a.ID != "longsword" {
 		return
 	}
 	angle := p.Angle(aim)
 	u, v := math.Cos(angle), math.Sin(angle)
-	for _, t := range r.targets() {
+	for _, t := range r.attackTargets(p.ID, players) {
 		x, y := t.X-p.X, t.Y-p.Y
 		along, side := x*u+y*v, math.Abs(y*u-x*v)
 		radius := 0.
@@ -325,7 +334,7 @@ func (r *Raid) Tick(now int64, dt float64, players []*Target) {
 	shots := r.Shots[:0]
 	for i := range r.Shots {
 		s := &r.Shots[i]
-		all := r.targets()
+		all := r.attackTargets(s.Attack.Owner, players)
 		hits, alive := s.Fly(dt, all)
 		for _, h := range hits {
 			r.hit(s.Attack, h.Target, all, now, owner(s.Attack.Owner))
@@ -357,7 +366,7 @@ func (r *Raid) Tick(now int64, dt float64, players []*Target) {
 				caster.Effects.Add(pool.Attack.Suffix, pool.Attack.Power, now)
 			}
 		}
-		all := r.targets()
+		all := r.attackTargets(pool.Owner, players)
 		for _, t := range all {
 			radius := 20.
 			if t.Boss {
