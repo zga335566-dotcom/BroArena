@@ -91,6 +91,26 @@ async function boot(): Promise<void> {
 function syncCharacterEntitiesFromMap():number {
   if(!currentMap)return 0;
   let created=0;
+  const builtInNpcs:Pick<EntityDefinition,'id'|'name'|'visual'|'description'|'tags'>[]=[
+    {id:'npc_niece',name:'Племянница',visual:'npc_niece',description:'Племянница из общего зала. Даёт первое задание — помочь её тёте.',tags:['npc','questgiver','common-hall']},
+    {id:'npc_aunt',name:'Тётя',visual:'npc_aunt',description:'Жительница деревни на окраине леса. Принимает сгустки слизи и выдаёт награду.',tags:['npc','questgiver','dense-forest']},
+    {id:'npc_zatupkovich',name:'Затупкович',visual:'npc_zatupkovich',description:'Муж тёти. Обучает алхимии и выдаёт задание на уши огров.',tags:['npc','questgiver','alchemy','dense-forest']},
+    {id:'npc_visser',name:'Виссёр',visual:'npc_visser',description:'Кузнец. Выдаёт задание на железную руду и брёвна, обучает кузнечному делу.',tags:['npc','questgiver','blacksmith','dense-forest']},
+  ];
+  for(const definition of builtInNpcs){
+    if(entityDefinitions.some(item=>item.id===definition.id))continue;
+    const entity=createEntityDefinition(entityDefinitions.length+1);
+    entity.id=definition.id;
+    entity.name=definition.name;
+    entity.kind='npc';
+    entity.visual=definition.visual;
+    entity.behavior='questgiver';
+    entity.description=definition.description;
+    entity.tags=[...definition.tags];
+    entity.npcProfile={dialogueLines:[],interactionRadius:2,activeFromHour:0,activeToHour:24,schedule:[]};
+    entityDefinitions.push(entity);
+    created++;
+  }
   const actorObjects=currentMap.objects.filter(object=>PROPS[object.type].group==='Персонажи'&&object.type!=='spawn');
   for(const propType of [...new Set(actorObjects.map(object=>object.type))]){
     let entity=entityDefinitions.find(item=>item.visual===propType&&(item.kind==='npc'||item.kind==='monster'||item.kind==='player'));
@@ -103,9 +123,11 @@ function syncCharacterEntitiesFromMap():number {
       entity.id=id;
       entity.name=PROPS[propType].name;
       entity.visual=propType;
-      entity.kind=propType==='player'?'player':'monster';
-      entity.behavior=propType==='player'?'idle':'hostile';
-      delete entity.npcProfile;
+      const isNpc=propType.startsWith('npc_');
+      entity.kind=propType==='player'?'player':isNpc?'npc':'monster';
+      entity.behavior=propType==='player'?'idle':isNpc?'questgiver':'hostile';
+      if(isNpc)entity.npcProfile={dialogueLines:[],interactionRadius:2,activeFromHour:0,activeToHour:24,schedule:[]};
+      else delete entity.npcProfile;
       entityDefinitions.push(entity);
       created++;
     }
