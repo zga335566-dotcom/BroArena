@@ -1,29 +1,36 @@
-# World & Story Studio — MVP foundation
+# World & Story Studio — integrated authoring model
 
-The first implementation slice establishes a single authoring entry point alongside the existing map editor.
+## Implemented prototype slice
 
-## Current scope
-- A standalone browser-based studio page served by Vite.
-- Story draft model and local browser persistence.
-- Node list and inspector for dialogue, choices, conditions, and endings.
-- Map catalog loaded from the existing `/maps/index.json` and `/maps/:id.json` assets when available.
-- Explicit draft-only behavior. This MVP does not publish to a live server.
+The studio now has a combined workspace with two modes:
+- World: loads the repository's map index and map JSON using the same map and prop contracts as the existing game; renders tiles and placed props with the existing pixel-art assets; supports selecting, placing, and erasing objects; supports pan and zoom.
+- Story: edits a story draft, node types, dialogue/journal text, and graph transitions.
+- Object inspector: attaches declarative condition fields to a map object: visibility, spawn, interaction, and visual variant.
+- Project export: downloads one JSON bundle containing the selected map, story definition, and placement rules.
+- Draft persistence: stores the project and map draft locally in the browser.
 
-## Run
-From the repository root:
-```powershell
-npm install
-npm run dev
-```
-Open `http://127.0.0.1:43127/world-story-studio.html`.
+## Important semantics
 
-## Important
-This is an authoring prototype, not yet integrated with the Go runtime. It stores drafts in localStorage and exports JSON for inspection. It must not be treated as production content or connected to a production publish endpoint. Live publishing requires the separately specified authenticated Admin API, server-side validation, immutable content manifests, audit log, and rollback.
+Placement rules are authoring metadata only in this prototype. The Go runtime does not yet evaluate them. Condition strings are not executable scripts and must later be parsed into a strict typed expression AST with an allowlist of operators, fields, and event names. Never evaluate these strings as JavaScript, Go, Lua, SQL, or shell commands.
 
-## Next implementation slices
-1. Shared StoryDefinition and WorldDefinition contracts + strict Go validation.
-2. Canvas placement and entity catalog integration with the existing map editor data.
-3. Conditional placements with explicit character/party/global scope.
-4. Graph canvas and branch simulation.
-5. Go runtime and persistence.
-6. Staging and authenticated production publishing.
+Map object placement is currently stored in the map's existing `objects` collection. Existing map object schema remains unchanged; story conditions are stored in a separate project bundle keyed by stable object ID.
+
+The project export is not a deployable server content package yet. Do not copy it directly into production maps or enable live publish until a matching Go schema validator/runtime, migration strategy, authenticated Admin API, audit log, immutable version storage, and rollback flow are implemented.
+
+## Current limitations
+
+- This is a functional UI prototype, not a finished professional editor.
+- Map tile painting, collision editing, undo/redo, entity definition editing, asset browser, and multi-selection are not part of this slice.
+- The graph is presented as selectable node cards; drag-and-connect graph canvas is still pending.
+- Conditional object rules are editable but not simulated in a character-specific preview yet.
+- Map draft persistence follows the existing browser-local draft approach; project bundle export is the portable backup.
+- No live server publish action is present.
+
+## Next work
+
+1. Introduce versioned shared WorldDefinition / StoryDefinition schemas and typed condition AST.
+2. Build a true graph canvas and branch-path simulator.
+3. Add tile editing, collision overlays, undo/redo, object duplication and snapping.
+4. Add entity catalog metadata (NPC archetypes, monsters, interactables, loot).
+5. Add character-specific conditional placement preview and validate object/branch references.
+6. Implement Go runtime support and persistence before any production publication.
