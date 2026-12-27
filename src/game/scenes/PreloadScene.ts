@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import {goServer} from '../goLink';
 import { ASSET_ROOT, FRAME_KEYS } from '../assets';
 import { PACK_ANIMS } from '../enemyPack';
-import { fetchLocationMap } from '../maps';
+import { fetchLocationMap, loadPlayableMap } from '../maps';
 import { getPlayerSession } from '../session';
 import { setLoadingProgress, showError } from '../hud';
 import { fetchCharacter } from '../character';
@@ -58,19 +58,24 @@ export class PreloadScene extends Phaser.Scene {
             : tutorialDone || hallBody
               ? SHARED_MAP_ID
               : 'first-hall';
-      const map = await fetchLocationMap(mapId);
-      const wakeFromSave = goServer || resumeTutorial || (resumeSaved && !(map.id === SHARED_MAP_ID && hallBody));
+      // The map editor sets preview=1 to explicitly request a local map draft.
+      // Ordinary game URLs keep their existing character/world resume behavior.
+      const params = new URLSearchParams(window.location.search);
+      const isEditorPreview = params.get('preview') === '1' && Boolean(params.get('map'));
+      const map = isEditorPreview ? await loadPlayableMap() : await fetchLocationMap(mapId);
+      const wakeFromSave = !isEditorPreview && (goServer || resumeTutorial || (resumeSaved && !(map.id === SHARED_MAP_ID && hallBody)));
       const url = new URL(window.location.href);
       url.searchParams.set('map', map.id);
+      url.searchParams.delete('preview');
       window.history.replaceState(null, '', url);
       this.registry.set('map', map);
       this.registry.set('session', getPlayerSession());
       this.registry.set('character', character);
-      this.registry.set('characterDead', Boolean(status.dead) || deadInTutorial || (resumeSaved && savedDead));
-      this.registry.set('wakeX', wakeFromSave ? saved?.x : status.x);
-      this.registry.set('wakeY', wakeFromSave ? saved?.y : status.y);
-      this.registry.set('wakeFacing', wakeFromSave ? saved?.facing : status.facing);
-      this.registry.set('playerHp', wakeFromSave || (resumeSaved && savedDead) ? saved?.hp : status.hp ?? (tutorialDone ? 100 : undefined));
+      this.registry.set('characterDead', !isEditorPreview && (Boolean(status.dead) || deadInTutorial || (resumeSaved && savedDead)));
+      this.registry.set('wakeX', isEditorPreview ? undefined : wakeFromSave ? saved?.x : status.x);
+      this.registry.set('wakeY', isEditorPreview ? undefined : wakeFromSave ? saved?.y : status.y);
+      this.registry.set('wakeFacing', isEditorPreview ? undefined : wakeFromSave ? saved?.facing : status.facing);
+      this.registry.set('playerHp', isEditorPreview ? 100 : wakeFromSave || (resumeSaved && savedDead) ? saved?.hp : status.hp ?? (tutorialDone ? 100 : undefined));
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Не получилось открыть локацию.';
       showError(message);
