@@ -10,23 +10,31 @@
   <div id="studio-root">
     <header class="studio-header">
       <div><p class="studio-eyebrow">BROARENA · CONTENT TOOLS</p><h1>World & Story Studio</h1></div>
-      <nav><a href="/editor.html">Редактор карт</a><button id="new-story">Новая история</button><button id="export-story" class="primary">Экспорт черновика</button></nav>
+      <nav><a href="/editor.html">Открыть полный редактор карт</a><button id="new-story">Новая история</button><button id="export-project" class="primary">Экспорт проекта</button></nav>
     </header>
     <main class="studio-layout">
       <aside class="studio-sidebar">
-        <section><h2>История</h2><label>Название<input id="story-title" /></label><label>ID<input id="story-id" /></label><label>Категория<select id="story-category"><option value="side">Дополнительная история</option><option value="main">Основной сюжет</option></select></label><label>Карта<select id="map-select"><option value="dense-forest">Загрузка карт…</option></select></label></section>
-        <section><h2>Сюжетные узлы</h2><div id="node-list" class="node-list"></div><button id="add-node">Добавить узел</button></section>
+        <section><h2>Рабочая область</h2><div class="mode-tabs"><button data-mode="world" class="active">Карта</button><button data-mode="story">История</button></div></section>
+        <section id="world-tools"><h2>Карта</h2><label>Локация<select id="map-select"><option>Загрузка…</option></select></label><div class="tool-tabs"><button data-tool="select" class="active">Выбор</button><button data-tool="place">Разместить</button><button data-tool="erase">Удалить</button></div><h3>Каталог объектов</h3><div id="palette" class="palette"></div></section>
+        <section id="story-tools" hidden><h2>История</h2><label>Название<input id="story-title" /></label><label>ID<input id="story-id" /></label><label>Категория<select id="story-category"><option value="side">Дополнительная</option><option value="main">Основной сюжет</option></select></label><h3>Сюжетные узлы</h3><div id="node-list" class="node-list"></div><button id="add-node">Добавить узел</button></section>
+        <section id="object-inspector" hidden><h2>Выбранный объект</h2><div id="object-fields"></div></section>
       </aside>
       <section class="studio-workspace">
-        <div class="studio-toolbar"><strong id="active-story-label">Новая история</strong><span id="draft-status">Черновик · локально</span></div>
-        <div class="studio-panels">
-          <section class="studio-panel"><h2>Структура истории</h2><div id="story-flow" class="story-flow"></div><p class="hint">Выберите узел слева. Связи и переходы редактируются в инспекторе.</p></section>
-          <section class="studio-panel inspector"><h2>Инспектор узла</h2><div id="node-inspector"><p class="hint">Выберите узел для редактирования.</p></div></section>
-        </div>
-        <section class="studio-panel validation"><div class="panel-heading"><h2>Проверка сценария</h2><button id="validate-story">Проверить</button></div><ul id="validation-list"><li>Проверка ещё не запускалась.</li></ul></section>
+        <div class="studio-toolbar"><strong id="workspace-title">Редактор мира</strong><span id="draft-status">Черновик · локально</span></div>
+        <section id="world-workspace" class="studio-panel world-panel">
+          <div class="canvas-toolbar"><span>ЛКМ — разместить / выбрать · Колесо — масштаб · Shift + перетаскивание — перемещение</span><label><input type="checkbox" id="show-grid" checked /> Сетка</label></div>
+          <canvas id="world-canvas" aria-label="Редактор карты"></canvas>
+          <p class="hint">Размещение объектов сохраняется в локальном черновике карты. Экспорт проекта создаёт пакет карты и связанных сюжетных данных.</p>
+        </section>
+        <section id="story-workspace" class="studio-panels" hidden>
+          <section class="studio-panel"><h2>Структура истории</h2><div id="story-flow" class="story-flow"></div><p class="hint">Выберите узел для редактирования. Переходы можно связывать в инспекторе.</p></section>
+          <section class="studio-panel inspector"><h2>Инспектор узла</h2><div id="node-inspector"><p class="hint">Выберите узел.</p></div></section>
+          <section class="studio-panel validation"><div class="panel-heading"><h2>Проверка сценария</h2><button id="validate-story">Проверить</button></div><ul id="validation-list"><li>Проверка ещё не запускалась.</li></ul></section>
+        </section>
+        <section id="project-validation" class="studio-panel validation"><h2>Проверка проекта</h2><ul id="project-validation-list"><li>Выберите карту и добавьте объекты или сюжетные узлы.</li></ul></section>
       </section>
     </main>
-    <footer>Изменения сохраняются как локальный черновик. Публикация в работающую игру пока отключена.</footer>
+    <footer>Редактор сохраняет локальные черновики. Публикация в live-сервер пока не подключена.</footer>
   </div>
   <script type="module" src="/tools/world-story-studio/src/main.ts"></script>
 </body>
