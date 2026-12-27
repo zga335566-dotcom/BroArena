@@ -118,3 +118,11 @@ Runtime boundary: this schedule is authoring data only. It does not currently mo
 Dialogue story nodes now support an optional `speakerEntityId` reference to an NPC/questgiver entity definition. The node inspector provides a speaker selector, and the story preview displays the selected NPC's current name. Project validation reports missing references and references to non-NPC entity kinds. This keeps character identity separate from dialogue text and allows one NPC definition to speak in multiple story nodes.
 
 This is still authoring/preview functionality. The exported story contains the speaker ID, but Phaser/Go runtime dialogue rendering and live content deployment are not implemented yet.
+
+## Dialogue scenes and choice effects
+
+Dialogue nodes can reference multiple NPC/questgiver entity definitions as scene participants. The previous single `speakerEntityId` field remains supported for older drafts; when no participant list exists, the preview falls back to that legacy speaker. Selecting participants writes stable entity IDs to `participantEntityIds`.
+
+Each outgoing transition can also set story variables when selected. Effects are typed against the variable definition (boolean, number, or string), are applied in the local story preview before navigation, and are validated for missing variables and incompatible value types. Renaming a story variable updates both transition conditions and effect references.
+
+These capabilities are authoring and local-preview behavior only. They do not execute on the Go server or Phaser runtime, and they are not a live publishing mechanism. Runtime execution must later be implemented server-authoritatively against a versioned content schema.
