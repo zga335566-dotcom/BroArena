@@ -15,6 +15,7 @@ export interface StoryNode {
   title: string;
   text?: string;
   transitions: StoryTransition[];
+  position?: { x: number; y: number };
 }
 
 export interface StoryDefinition {
