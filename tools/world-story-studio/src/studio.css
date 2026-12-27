@@ -34,3 +34,14 @@
 .entity-card textarea{resize:vertical}
 .entity-card button{justify-self:start}
 @media(max-width:650px){.entity-settings{grid-template-columns:1fr}.entity-identity{grid-template-columns:1fr}}
+
+.npc-profile{display:grid;gap:8px;padding:9px;border:1px solid #755432;border-radius:6px;background:#211910}
+.npc-profile>strong{color:var(--accent);font-size:12px}
+.npc-profile label{display:block;color:var(--muted);font-size:11px}
+.npc-profile input,.npc-profile select,.npc-profile textarea{box-sizing:border-box;width:100%;margin-top:4px;padding:7px;border:1px solid var(--line);border-radius:4px;background:#100d0a;color:var(--text);font:12px/1.4 inherit}
+.npc-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.linked-entities{display:grid;gap:7px;margin:12px 0;padding:10px;border:1px solid #755432;border-radius:7px;background:#1c1711}
+.linked-entities h3{margin:0;color:var(--accent)}
+.linked-entity-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:11px}
+.linked-entity-row small{color:var(--muted)}
+@media(max-width:650px){.npc-numbers{grid-template-columns:1fr}.linked-entity-row{align-items:flex-start;flex-direction:column}}
