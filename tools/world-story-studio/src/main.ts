@@ -439,7 +439,8 @@ function renderStory():void {
     button.style.left=`${position.x}px`;button.style.top=`${position.y}px`;
     const type=document.createElement('small');type.textContent=node.type.toUpperCase();
     const heading=document.createElement('strong');heading.textContent=node.title;
-    const meta=document.createElement('span');meta.textContent=`${node.transitions.length} переход(ов)`;
+    const linkedCount=entityDefinitions.filter(entity=>entity.npcProfile?.linkedStoryNodeId===node.id).length;
+    const meta=document.createElement('span');meta.textContent=`${node.transitions.length} переход(ов · ${linkedCount} NPC)`;
     button.append(type,heading,meta);
     button.addEventListener('click',()=>{selectedNodeId=node.id;renderStory();});
     button.addEventListener('pointerdown',event=>{
@@ -504,6 +505,25 @@ function renderNodeInspector():void {
     }
     const add=document.createElement('button');add.textContent='Добавить переход';
     add.addEventListener('click',()=>{const target=story.nodes.find(item=>item.id!==node.id);if(!target)return;node.transitions.push({id:`edge-${crypto.randomUUID()}`,label:'Новый выбор',target:target.id});saveProject();renderStory();});host.append(add);
+  }
+  const linkedEntities=entityDefinitions.filter(entity=>entity.npcProfile?.linkedStoryNodeId===node.id);
+  if(linkedEntities.length){
+    const linkedSection=document.createElement('section');linkedSection.className='linked-entities';
+    const linkedHeading=document.createElement('h3');linkedHeading.textContent=`Связанные NPC (${linkedEntities.length})`;linkedSection.append(linkedHeading);
+    for(const entity of linkedEntities){
+      const row=document.createElement('div');row.className='linked-entity-row';
+      const name=document.createElement('span');name.textContent=entityLabel(entity);row.append(name);
+      const placement=rules.find(rule=>rule.entityId===entity.id&&currentMap?.objects.some(object=>object.id===rule.objectId));
+      if(placement){
+        const locate=document.createElement('button');locate.textContent='Показать на карте';
+        locate.addEventListener('click',()=>{selectedObjectId=placement.objectId;setMode('world');renderObjectInspector();drawMap();});
+        row.append(locate);
+      }else{
+        const note=document.createElement('small');note.textContent='Нет размещения на текущей карте';row.append(note);
+      }
+      linkedSection.append(row);
+    }
+    host.append(linkedSection);
   }
   const previewSection=document.createElement('section');previewSection.className='story-preview';
   const previewHeading=document.createElement('h3');previewHeading.textContent='Предпросмотр прохождения';previewSection.append(previewHeading);
