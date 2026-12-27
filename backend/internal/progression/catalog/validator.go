@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 )
@@ -74,8 +75,8 @@ func Validate(c Catalog) error {
 		}
 
 		if node.Cost.Amount < 0 {
-    addIssue("node %q cannot have a negative cost", node.ID)
-}
+			addIssue("node %q cannot have a negative cost", node.ID)
+		}
 
 		if node.Requirements.MinCharacterLevel < 0 {
 			addIssue("node %q has a negative minimum character level", node.ID)
@@ -137,10 +138,23 @@ func Validate(c Catalog) error {
 			}
 		}
 
+		seenExclusionGroups := make(map[string]struct{})
+
 		for _, group := range node.ExclusionGroups {
-			if strings.TrimSpace(group) == "" {
+			group = strings.TrimSpace(group)
+
+			if group == "" {
 				addIssue("node %q has an empty exclusion group", node.ID)
+				continue
 			}
+
+			if _, duplicate := seenExclusionGroups[group]; duplicate {
+				addIssue("node %q has duplicate exclusion group %q",
+					node.ID, group)
+				continue
+			}
+
+			seenExclusionGroups[group] = struct{}{}
 		}
 
 		seenEffects := make(map[string]struct{})
@@ -160,6 +174,11 @@ func Validate(c Catalog) error {
 
 			if strings.TrimSpace(effect.Stat) == "" {
 				addIssue("effect %q in node %q has an empty stat",
+					effect.ID, node.ID)
+			}
+
+			if math.IsNaN(effect.Value) || math.IsInf(effect.Value, 0) {
+				addIssue("effect %q in node %q has a non-finite value",
 					effect.ID, node.ID)
 			}
 
