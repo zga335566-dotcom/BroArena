@@ -1,6 +1,6 @@
 import type { PropType } from '../../../src/game/props';
 
-export type EntityKind = 'npc' | 'monster' | 'interactable' | 'container' | 'decoration';
+export type EntityKind = 'npc' | 'monster' | 'player' | 'interactable' | 'container' | 'decoration';
 export type EntityBehavior = 'idle' | 'patrol' | 'guard' | 'hostile' | 'vendor' | 'questgiver' | 'passive';
 
 export type NpcActivity = 'idle' | 'work' | 'sleep' | 'patrol';
