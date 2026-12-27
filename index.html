@@ -52,42 +52,60 @@
 
       <div id="zone-label" class="zone-label hidden"></div>
 
-      <header id="hud" class="hud hidden">
-        <div class="menu-wrap">
-          <button type="button" id="menu-btn">Меню</button>
-          <div id="menu-panel" class="menu-panel hidden">
-            <button type="button" id="logout-btn">Выйти из аккаунта</button>
+      <header id="hud" class="hud hidden" aria-label="Игровой интерфейс">
+        <div class="hud-topline">
+          <div class="menu-wrap">
+            <button type="button" id="menu-btn" class="hud-menu-button" aria-label="Меню">☰</button>
+            <div id="menu-panel" class="menu-panel hidden">
+              <button type="button" id="logout-btn">Выйти из аккаунта</button>
+            </div>
+          </div>
+          <div class="hud-right">
+            <button type="button" id="minimap" class="minimap" aria-label="Открыть карту локации">
+              <canvas id="minimap-canvas" width="156" height="112"></canvas>
+            </button>
           </div>
         </div>
-        <div class="hud-right">
-          <div class="weapon-readout">
-            <span>Оружие</span>
-            <strong id="weapon-name">Меч</strong>
-            <span id="weapon-stats">Урон 3 · КД 2 с</span>
-            <span id="weapon-cooldown">Готово</span>
-          </div>
-          <div id="boots-ability" class="boots-ability hidden">
-            <span>Ускорение 1</span>
-            <strong id="boots-ability-status">Shift</strong>
-          </div>
-          <button type="button" id="minimap" class="minimap" aria-label="Открыть карту локации">
-            <canvas id="minimap-canvas" width="156" height="112"></canvas>
-            <span>M</span>
-          </button>
+        <div class="hud-bottom-dock" aria-label="Панель персонажа и быстрого доступа">
+          <section class="character-panel" aria-label="Персонаж">
+            <div class="character-medallion" aria-hidden="true"><span>♜</span></div>
+            <div class="character-level"><span>УРОВЕНЬ</span><b id="player-level">1</b></div>
+            <div class="character-vitals">
+              <div class="hud-stat hp-stat" aria-label="Здоровье">
+                <span class="stat-icon" aria-hidden="true">♥</span>
+                <div class="stat-track"><i id="hp-fill"></i><b id="player-hp">100 / 100</b></div>
+              </div>
+              <div class="hud-stat xp-stat" aria-label="Опыт">
+                <span class="stat-icon" aria-hidden="true">✦</span>
+                <div class="stat-track"><i id="xp-fill"></i><b id="player-xp">0 / 25</b></div>
+              </div>
+              <div class="weapon-status">
+                <strong id="weapon-name">Меч</strong>
+                <span id="weapon-stats">Урон 3 · КД 2 с</span>
+                <span id="weapon-cooldown">Готово</span>
+                <span id="boots-ability" class="boots-ability hidden"><b>Ускорение</b> <strong id="boots-ability-status">Shift</strong></span>
+              </div>
+            </div>
+          </section>
+          <nav class="hotbar" aria-label="Быстрые слоты">
+            <button type="button" class="hotbar-slot active" id="hotbar-slot-1" data-weapon-slot="weapon1" aria-label="Выбрать первое оружие"><span class="slot-art">⚔</span><kbd>1</kbd></button>
+            <button type="button" class="hotbar-slot" id="hotbar-slot-2" data-weapon-slot="weapon2" aria-label="Выбрать второе оружие"><span class="slot-art">⚔</span><kbd>2</kbd></button>
+            <button type="button" class="hotbar-slot locked" aria-label="Пустой слот 3" disabled><span class="slot-art">✦</span><kbd>3</kbd></button>
+            <button type="button" class="hotbar-slot locked" aria-label="Пустой слот 4" disabled><span class="slot-art">✦</span><kbd>4</kbd></button>
+            <button type="button" class="hotbar-slot locked" aria-label="Пустой слот 5" disabled><span class="slot-art">✦</span><kbd>5</kbd></button>
+            <button type="button" class="hotbar-slot locked" aria-label="Пустой слот 6" disabled><span class="slot-art">✦</span><kbd>6</kbd></button>
+            <button type="button" class="hotbar-slot locked" aria-label="Пустой слот 7" disabled><span class="slot-art">✦</span><kbd>7</kbd></button>
+            <button type="button" class="hotbar-slot locked" aria-label="Пустой слот 8" disabled><span class="slot-art">✦</span><kbd>8</kbd></button>
+          </nav>
+          <nav class="hud-utilities" aria-label="Игровые меню">
+            <button type="button" id="hud-inventory-btn" class="utility-button" aria-label="Инвентарь" title="Инвентарь (I)"><span>▣</span><small>Сумка</small></button>
+            <button type="button" id="hud-quests-btn" class="utility-button" aria-label="Журнал заданий" title="Задания (J)"><span>▤</span><small>Задания</small></button>
+            <button type="button" id="hud-skills-btn" class="utility-button" aria-label="Древо навыков" title="Навыки (P)"><span>✥</span><small>Навыки</small></button>
+            <button type="button" id="hud-settings-btn" class="utility-button" aria-label="Настройки" title="Меню"><span>⚙</span><small>Меню</small></button>
+          </nav>
         </div>
       </header>
-
-      <div id="vitals" class="vitals hidden">
-        <div class="level-readout">Уровень <b id="player-level">1</b></div>
-        <div class="status-bar hp-bar" aria-label="Здоровье">
-          <span id="hp-fill"></span>
-          <b id="player-hp">100 / 100</b>
-        </div>
-        <div class="status-bar xp-bar" aria-label="Опыт">
-          <span id="xp-fill"></span>
-          <b id="player-xp">0 / 25</b>
-        </div>
-      </div>
+      <div id="vitals" class="vitals hidden" aria-hidden="true"></div>
 
       <div id="outcome" class="outcome hidden"></div>
 
