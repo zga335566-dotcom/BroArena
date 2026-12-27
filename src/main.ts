@@ -24,7 +24,7 @@ import { toggleInventory } from './game/inventoryUi';
 import { toggleMap } from './game/mapUi';
 import { toggleSkillTree } from './game/skillTreeUi';
 import { toggleQuestJournal } from './game/questJournalUi';
-import { selectWeaponSlot, getActiveSlot } from './game/inventory';
+import { selectWeaponSlot, getActiveSlot, onInventoryChange } from './game/inventory';
 
 void boot();
 
@@ -93,6 +93,8 @@ async function boot(): Promise<void> {
 function bindHudControls(): void {
   document.getElementById('attack-btn')?.addEventListener('click', () => queueAttack());
   document.getElementById('boots-btn')?.addEventListener('click', () => queueBootsAbility());
+  document.getElementById('hud-inventory-btn')?.addEventListener('click', () => toggleInventory());
+  onInventoryChange(updateHotbarSelection);
   document.getElementById('hud-quests-btn')?.addEventListener('click', () => toggleQuestJournal());
   document.getElementById('hud-skills-btn')?.addEventListener('click', () => toggleSkillTree());
   document.getElementById('hud-settings-btn')?.addEventListener('click', () => document.getElementById('menu-panel')?.classList.toggle('hidden'));
