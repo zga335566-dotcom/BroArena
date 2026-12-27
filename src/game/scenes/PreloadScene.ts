@@ -68,6 +68,7 @@ export class PreloadScene extends Phaser.Scene {
       url.searchParams.set('map', map.id);
       url.searchParams.delete('preview');
       window.history.replaceState(null, '', url);
+      this.registry.set('editorPreview', isEditorPreview);
       this.registry.set('map', map);
       this.registry.set('session', getPlayerSession());
       this.registry.set('character', character);
