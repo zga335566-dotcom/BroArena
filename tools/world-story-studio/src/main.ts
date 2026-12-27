@@ -535,7 +535,38 @@ function renderNodeInspector():void {
       saveProject();renderNodeInspector();
     });
     participantLabel.append(participantSelect);host.append(participantLabel);
-    const participantHint=document.createElement('small');participantHint.textContent='Выбранные персонажи доступны сцене. Первый в списке считается основным говорящим в текущем предпросмотре.';host.append(participantHint);
+    const participantHint=document.createElement('small');participantHint.textContent='Выбранные персонажи доступны сцене. Реплики ниже могут переключать говорящего.';host.append(participantHint);
+    if(!node.dialogueLines)node.dialogueLines=[];
+    const linesPanel=document.createElement('section');linesPanel.className='dialogue-lines-editor';
+    const linesHeading=document.createElement('h3');linesHeading.textContent=`Реплики сцены (${node.dialogueLines.length})`;linesPanel.append(linesHeading);
+    for(const [lineIndex,line] of node.dialogueLines.entries()){
+      const lineCard=document.createElement('div');lineCard.className='dialogue-line-card';
+      const lineTop=document.createElement('div');lineTop.className='dialogue-line-top';
+      const lineNumber=document.createElement('strong');lineNumber.textContent=`Реплика ${lineIndex+1}`;lineTop.append(lineNumber);
+      const removeLine=document.createElement('button');removeLine.className='danger';removeLine.textContent='Удалить';
+      removeLine.addEventListener('click',()=>{node.dialogueLines=node.dialogueLines?.filter(item=>item!==line);saveProject();renderNodeInspector();});
+      lineTop.append(removeLine);lineCard.append(lineTop);
+      const lineSpeakerLabel=document.createElement('label');lineSpeakerLabel.textContent='Говорящий';
+      const lineSpeaker=document.createElement('select');
+      const noLineSpeaker=document.createElement('option');noLineSpeaker.value='';noLineSpeaker.textContent='Без персонажа';lineSpeaker.append(noLineSpeaker);
+      for(const entity of npcs){const option=document.createElement('option');option.value=entity.id;option.textContent=entity.name;lineSpeaker.append(option);}
+      lineSpeaker.value=line.speakerEntityId??'';
+      lineSpeaker.addEventListener('change',()=>{line.speakerEntityId=lineSpeaker.value||undefined;saveProject();});
+      lineSpeakerLabel.append(lineSpeaker);lineCard.append(lineSpeakerLabel);
+      const emotionLabel=document.createElement('label');emotionLabel.textContent='Эмоция';
+      const emotion=document.createElement('select');
+      const emotions:[string,string][]=[['neutral','Нейтральная'],['happy','Радость'],['sad','Грусть'],['angry','Злость'],['worried','Тревога']];
+      for(const [value,label] of emotions){const option=document.createElement('option');option.value=value;option.textContent=label;emotion.append(option);}
+      emotion.value=line.emotion??'neutral';emotion.addEventListener('change',()=>{line.emotion=emotion.value as typeof line.emotion;saveProject();});
+      emotionLabel.append(emotion);lineCard.append(emotionLabel);
+      const lineTextLabel=document.createElement('label');lineTextLabel.textContent='Текст реплики';
+      const lineText=document.createElement('textarea');lineText.rows=3;lineText.value=line.text;lineText.placeholder='Введите реплику персонажа…';
+      lineText.addEventListener('change',()=>{line.text=lineText.value;saveProject();});
+      lineTextLabel.append(lineText);lineCard.append(lineTextLabel);linesPanel.append(lineCard);
+    }
+    const addLine=document.createElement('button');addLine.textContent='Добавить реплику';
+    addLine.addEventListener('click',()=>{node.dialogueLines??=[];node.dialogueLines.push({id:`line-${crypto.randomUUID().slice(0,8)}`,speakerEntityId:node.participantEntityIds?.[0]??node.speakerEntityId,text:'',emotion:'neutral'});saveProject();renderNodeInspector();});
+    linesPanel.append(addLine);host.append(linesPanel);
   }
   if(node.type!=='end'){
     const heading=document.createElement('h3');heading.textContent='Переходы';host.append(heading);
@@ -625,7 +656,17 @@ function renderNodeInspector():void {
     const currentTitle=document.createElement('strong');currentTitle.textContent=current.title;previewSection.append(currentTitle);
       const participantIds=current.participantEntityIds??(current.speakerEntityId?[current.speakerEntityId]:[]);
       for(const participantId of participantIds){const participant=entityDefinitions.find(entity=>entity.id===participantId);const participantName=document.createElement('strong');participantName.textContent=participant?participant.name:`[Неизвестный NPC: ${participantId}]`;previewSection.append(participantName);}
-      if(current.text){const paragraph=document.createElement('p');paragraph.textContent=current.text;previewSection.append(paragraph);}
+      if(current.type==='dialogue'&&current.dialogueLines?.length){
+        const conversation=document.createElement('div');conversation.className='dialogue-preview-conversation';
+        for(const line of current.dialogueLines){
+          const speaker=entityDefinitions.find(entity=>entity.id===line.speakerEntityId);
+          const bubble=document.createElement('article');bubble.className=`dialogue-preview-line emotion-${line.emotion??'neutral'}`;
+          const speakerName=document.createElement('strong');speakerName.textContent=speaker?.name??'Рассказчик';
+          const lineText=document.createElement('p');lineText.textContent=line.text;
+          bubble.append(speakerName,lineText);conversation.append(bubble);
+        }
+        previewSection.append(conversation);
+      }else if(current.text){const paragraph=document.createElement('p');paragraph.textContent=current.text;previewSection.append(paragraph);}
       if(current.type==='end'){const finished=document.createElement('p');finished.textContent='Конец тестового прохождения.';previewSection.append(finished);}
       for(const transition of current.transitions){
         const parsed=parseCondition(transition.condition??'',story.variables??[]);
@@ -681,6 +722,7 @@ function collectProjectErrors():string[] {
   }
   for(const node of story.nodes){
     for(const participantId of node.participantEntityIds??(node.speakerEntityId?[node.speakerEntityId]:[]))if(!entityDefinitions.some(entity=>entity.id===participantId&&(entity.kind==='npc'||entity.behavior==='questgiver')))items.push(`Диалоговый узел ${node.id} ссылается на отсутствующего или неподходящего NPC ${participantId}.`);
+    for(const line of node.dialogueLines??[])if(line.speakerEntityId&&!entityDefinitions.some(entity=>entity.id===line.speakerEntityId&&(entity.kind==='npc'||entity.behavior==='questgiver')))items.push(`Реплика ${line.id} ссылается на отсутствующего или неподходящего NPC ${line.speakerEntityId}.`);
   }
   for(const node of story.nodes)for(const edge of node.transitions){
     const parsed=parseCondition(edge.condition??'',story.variables??[]);
