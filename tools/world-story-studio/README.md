@@ -43,3 +43,17 @@ The project export is not a deployable server content package yet. Do not copy i
 - A lightweight playtest preview can start at the story start node and follow outgoing transitions to inspect dialogue and branch flow.
 
 The preview is an authoring aid only: it does not mutate character quest state, enforce permanent choice persistence, model party instances, or run server-side conditions. It should not be used to certify quest behavior.
+
+## Typed story variables and condition preview
+
+The authoring prototype now supports declared story variables:
+- stable identifier, display label, value type (boolean / number / string), scope (character / party instance / world), and default value;
+- transition conditions using a deliberately small comparison grammar, for example `shepherd_helped == true`, `reputation >= 10`, or `route == "helped"`;
+- parser validation checks that referenced variables exist, literal types match, and ordered comparisons are numeric;
+- preview mode lets the author override variable values and only offers transitions whose conditions evaluate to true;
+- map preview can hide conditional placements when their `visibleWhen` or `spawnWhen` condition is false for the selected preview state;
+- export is blocked if the story graph, map-object references, or condition expressions are invalid.
+
+Conditions are parsed into typed comparisons and evaluated by a small allowlisted evaluator. No dynamic code evaluation is used. This is editor-side simulation only; the Go server still needs an independently implemented parser, validator, persistence model, and runtime before these conditions have any effect in the live game.
+
+Variable scope is authoring metadata at this stage. Character, party-instance, and world persistence semantics are not implemented by the game runtime yet.
