@@ -8,5 +8,5 @@ export default defineConfig({
  return html.replace('<head>','<head><meta name="broarena-protocol" content="2">');
  }}],
  server:local,preview:local,
- build:{rollupOptions:{input:{main:'index.html',editor:'editor.html'}}}
+ build:{rollupOptions:{input:{main:'index.html',editor:'editor.html',worldStoryStudio:'world-story-studio.html'}}}
 });
