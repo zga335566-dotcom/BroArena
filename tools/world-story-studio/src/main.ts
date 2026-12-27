@@ -2,7 +2,7 @@ import './studio.css';
 import { ASSET_ROOT } from '../../../src/game/assets';
 import { PROPS, PROP_LIST, TILE, type PropType } from '../../../src/game/props';
 import {
-  fetchMapIndex, fetchLocationMap, readDraft, writeDraft, clearDraft,
+  fetchMapIndex, fetchLocationMap, readDraft, writeDraft,
   floorKey, forestFloorKey, isForestMap, isWall, wallKey,
   type LocationMap, type MapObject,
 } from '../../../src/game/maps';
@@ -33,7 +33,6 @@ const canvas = $('#world-canvas') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d');
 if (!ctx) throw new Error('Canvas 2D недоступен.');
 const images = new Map<string, HTMLImageElement>();
-const root = $('#studio-root');
 
 function saveProject(): void {
   if (!currentMap) return;
@@ -301,5 +300,4 @@ function bindUi():void {
   $('#new-story').addEventListener('click',()=>{if(!confirm('Создать новую историю? Текущий проект останется сохранённым.'))return;story=createStory();story.mapId=currentMap?.id??'';selectedNodeId=story.startNodeId;saveProject();renderStory();});
   $('#export-project').addEventListener('click',exportProject);
 }
-function setStatusSafe():void {setStatus('Черновик сохранён локально');}
 void boot().catch(error=>setStatus(error instanceof Error?error.message:'Не удалось открыть редактор.'));
