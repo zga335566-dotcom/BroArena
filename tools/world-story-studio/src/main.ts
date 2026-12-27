@@ -524,15 +524,17 @@ function renderNodeInspector():void {
   select.value=node.type;select.addEventListener('change',()=>{node.type=select.value as StoryNodeType;if(node.type==='end')node.transitions=[];saveProject();renderStory();});typeLabel.append(select);host.append(typeLabel);
   if(['dialogue','journal','end'].includes(node.type))addField('Текст / запись дневника',node.text??'',value=>{node.text=value;},'textarea');
   if(node.type==='dialogue'){
-    const speakerLabel=document.createElement('label');speakerLabel.textContent='Говорящий персонаж';
-    const speakerSelect=document.createElement('select');
-    const noSpeaker=document.createElement('option');noSpeaker.value='';noSpeaker.textContent='Без привязки к NPC';speakerSelect.append(noSpeaker);
-    for(const entity of entityDefinitions.filter(item=>item.kind==='npc'||item.behavior==='questgiver')){
-      const option=document.createElement('option');option.value=entity.id;option.textContent=entityLabel(entity);speakerSelect.append(option);
-    }
-    speakerSelect.value=node.speakerEntityId??'';
-    speakerSelect.addEventListener('change',()=>{node.speakerEntityId=speakerSelect.value||undefined;saveProject();renderNodeInspector();});
-    speakerLabel.append(speakerSelect);host.append(speakerLabel);
+    const participantLabel=document.createElement('label');participantLabel.textContent='Персонажи сцены (Ctrl / Shift для выбора нескольких)';
+    const participantSelect=document.createElement('select');participantSelect.multiple=true;participantSelect.size=4;
+    const npcs=entityDefinitions.filter(item=>item.kind==='npc'||item.behavior==='questgiver');
+    for(const entity of npcs){const option=document.createElement('option');option.value=entity.id;option.textContent=entityLabel(entity);option.selected=(node.participantEntityIds??(node.speakerEntityId?[node.speakerEntityId]:[])).includes(entity.id);participantSelect.append(option);}
+    participantSelect.addEventListener('change',()=>{
+      node.participantEntityIds=[...participantSelect.selectedOptions].map(option=>option.value);
+      node.speakerEntityId=node.participantEntityIds[0];
+      saveProject();renderNodeInspector();
+    });
+    participantLabel.append(participantSelect);host.append(participantLabel);
+    const participantHint=document.createElement('small');participantHint.textContent='Выбранные персонажи доступны сцене. Первый в списке считается основным говорящим в текущем предпросмотре.';host.append(participantHint);
   }
   if(node.type!=='end'){
     const heading=document.createElement('h3');heading.textContent='Переходы';host.append(heading);
@@ -545,6 +547,35 @@ function renderNodeInspector():void {
       for(const candidate of story.nodes){const option=document.createElement('option');option.value=candidate.id;option.textContent=candidate.title;target.append(option);}
       target.value=edge.target;target.addEventListener('change',()=>{edge.target=target.value;saveProject();});
       row.append(label,target,condition);host.append(row);
+      const effectsPanel=document.createElement('div');effectsPanel.className='transition-effects';
+      const effectsTitle=document.createElement('strong');effectsTitle.textContent='Изменения переменных при выборе';effectsPanel.append(effectsTitle);
+      if(!edge.effects)edge.effects=[];
+      for(const effect of edge.effects){
+        const effectRow=document.createElement('div');effectRow.className='effect-row';
+        const variableSelect=document.createElement('select');
+        for(const variable of story.variables??[]){const option=document.createElement('option');option.value=variable.id;option.textContent=variable.label||variable.id;variableSelect.append(option);}
+        variableSelect.value=effect.variableId;
+        variableSelect.addEventListener('change',()=>{const variable=(story.variables??[]).find(item=>item.id===variableSelect.value);if(!variable)return;effect.variableId=variable.id;effect.value=variable.defaultValue;saveProject();renderNodeInspector();});
+        const variable=story.variables?.find(item=>item.id===effect.variableId);
+        let valueControl:HTMLInputElement|HTMLSelectElement;
+        if(variable?.type==='boolean'){
+          const boolSelect=document.createElement('select');
+          for(const [value,text] of [['true','Да'],['false','Нет']]){const option=document.createElement('option');option.value=value;option.textContent=text;boolSelect.append(option);}
+          boolSelect.value=String(effect.value);
+          boolSelect.addEventListener('change',()=>{effect.value=boolSelect.value==='true';saveProject();});
+          valueControl=boolSelect;
+        }else{
+          const input=document.createElement('input');input.type=variable?.type==='number'?'number':'text';input.value=String(effect.value);
+          input.addEventListener('change',()=>{effect.value=variable?.type==='number'?Number(input.value):input.value;saveProject();});
+          valueControl=input;
+        }
+        const removeEffect=document.createElement('button');removeEffect.className='danger';removeEffect.textContent='×';removeEffect.title='Удалить изменение';
+        removeEffect.addEventListener('click',()=>{edge.effects=edge.effects?.filter(item=>item!==effect);saveProject();renderNodeInspector();});
+        effectRow.append(variableSelect,valueControl,removeEffect);effectsPanel.append(effectRow);
+      }
+      const addEffect=document.createElement('button');addEffect.textContent='Добавить изменение переменной';addEffect.disabled=!(story.variables?.length);
+      addEffect.addEventListener('click',()=>{const variable=story.variables?.[0];if(!variable)return;edge.effects??=[];edge.effects.push({variableId:variable.id,value:variable.defaultValue});saveProject();renderNodeInspector();});
+      effectsPanel.append(addEffect);host.append(effectsPanel);
     }
     const add=document.createElement('button');add.textContent='Добавить переход';
     add.addEventListener('click',()=>{const target=story.nodes.find(item=>item.id!==node.id);if(!target)return;node.transitions.push({id:`edge-${crypto.randomUUID()}`,label:'Новый выбор',target:target.id});saveProject();renderStory();});host.append(add);
@@ -591,7 +622,8 @@ function renderNodeInspector():void {
       valueLabel.append(control);previewSection.append(valueLabel);
     }
     const currentTitle=document.createElement('strong');currentTitle.textContent=current.title;previewSection.append(currentTitle);
-      if(current.speakerEntityId){const speaker=entityDefinitions.find(entity=>entity.id===current.speakerEntityId);const speakerName=document.createElement('strong');speakerName.textContent=speaker?speaker.name:'[Неизвестный NPC]';previewSection.append(speakerName);}
+      const participantIds=current.participantEntityIds??(current.speakerEntityId?[current.speakerEntityId]:[]);
+      for(const participantId of participantIds){const participant=entityDefinitions.find(entity=>entity.id===participantId);const participantName=document.createElement('strong');participantName.textContent=participant?participant.name:`[Неизвестный NPC: ${participantId}]`;previewSection.append(participantName);}
       if(current.text){const paragraph=document.createElement('p');paragraph.textContent=current.text;previewSection.append(paragraph);}
       if(current.type==='end'){const finished=document.createElement('p');finished.textContent='Конец тестового прохождения.';previewSection.append(finished);}
       for(const transition of current.transitions){
@@ -600,7 +632,10 @@ function renderNodeInspector():void {
         if(parsed.expression&&!evaluateCondition(parsed.expression,values))continue;
         if(parsed.error)continue;
         const choice=document.createElement('button');choice.className='preview-choice';choice.textContent=transition.label||'Продолжить';
-        choice.addEventListener('click',()=>{previewNodeId=transition.target;renderNodeInspector();});
+        choice.addEventListener('click',()=>{
+          for(const effect of transition.effects??[])previewValues[effect.variableId]=effect.value;
+          previewNodeId=transition.target;renderNodeInspector();
+        });
         previewSection.append(choice);
       }
     }
@@ -644,7 +679,7 @@ function collectProjectErrors():string[] {
     }
   }
   for(const node of story.nodes){
-    if(node.speakerEntityId&&!entityDefinitions.some(entity=>entity.id===node.speakerEntityId&&(entity.kind==='npc'||entity.behavior==='questgiver')))items.push(`Диалоговый узел ${node.id} ссылается на отсутствующего или неподходящего NPC ${node.speakerEntityId}.`);
+    for(const participantId of node.participantEntityIds??(node.speakerEntityId?[node.speakerEntityId]:[]))if(!entityDefinitions.some(entity=>entity.id===participantId&&(entity.kind==='npc'||entity.behavior==='questgiver')))items.push(`Диалоговый узел ${node.id} ссылается на отсутствующего или неподходящего NPC ${participantId}.`);
   }
   for(const node of story.nodes)for(const edge of node.transitions){
     const parsed=parseCondition(edge.condition??'',story.variables??[]);
