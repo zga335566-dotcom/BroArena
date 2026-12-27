@@ -116,13 +116,21 @@ function drawMap(): void {
     const key = isWall(currentMap,x,y) ? wallKey(currentMap,x,y) : isForestMap(currentMap) ? forestFloorKey(currentMap,x,y) : floorKey(x,y);
     const img=imageFor(key); if(img.complete && img.naturalWidth) ctx!.drawImage(img,x*TILE,y*TILE,TILE,TILE);
   }
+  const previewEnabled=($('#preview-conditions') as HTMLInputElement).checked;
+  const previewState=previewEnabled?previewValues:Object.fromEntries((story.variables??[]).map(variable=>[variable.id,variable.defaultValue]));
   for(const object of [...currentMap.objects].sort((a,b)=>a.y-b.y)){
+    const rule=rules.find(item=>item.objectId===object.id);
+    const visibilityChecks=[rule?.visibleWhen,rule?.spawnWhen].filter((value):value is string=>!!value);
+    const hiddenByCondition=visibilityChecks.some(value=>{
+      const parsed=parseCondition(value,story.variables??[]);
+      return !!parsed.error || (!!parsed.expression && !evaluateCondition(parsed.expression,previewState));
+    });
+    if(previewEnabled&&hiddenByCondition)continue;
     const def=PROPS[object.type]; const img=imageFor(def.texture);
     if(img.complete && img.naturalWidth){
       const w=img.width*def.scale,h=img.height*def.scale;
       ctx!.drawImage(img,object.x*TILE+TILE/2-w/2,object.y*TILE+TILE/2+def.offsetY-h/2,w,h);
     }
-    const rule=rules.find(item=>item.objectId===object.id);
     if(rule?.visibleWhen || rule?.spawnWhen || rule?.interactionWhen || rule?.variantWhen){
       ctx!.strokeStyle='#d6a65d';ctx!.lineWidth=1/zoom;ctx!.strokeRect(object.x*TILE+1,object.y*TILE+1,TILE-2,TILE-2);
     }
@@ -393,10 +401,10 @@ function renderNodeInspector():void {
       if(variable.type==='boolean'){
         const select=document.createElement('select');
         for(const value of ['false','true']){const option=document.createElement('option');option.value=value;option.textContent=value==='true'?'Да':'Нет';select.append(option);}
-        select.value=String(previewValues[variable.id]??variable.defaultValue);select.addEventListener('change',()=>{previewValues[variable.id]=select.value==='true';renderNodeInspector();});control=select;
+        select.value=String(previewValues[variable.id]??variable.defaultValue);select.addEventListener('change',()=>{previewValues[variable.id]=select.value==='true';renderNodeInspector();drawMap();});control=select;
       }else{
         const input=document.createElement('input');input.type=variable.type==='number'?'number':'text';input.value=String(previewValues[variable.id]??variable.defaultValue);
-        input.addEventListener('change',()=>{previewValues[variable.id]=variable.type==='number'?Number(input.value):input.value;renderNodeInspector();});control=input;
+        input.addEventListener('change',()=>{previewValues[variable.id]=variable.type==='number'?Number(input.value):input.value;renderNodeInspector();drawMap();});control=input;
       }
       valueLabel.append(control);previewSection.append(valueLabel);
     }
@@ -478,6 +486,7 @@ function bindUi():void {
   canvas.addEventListener('pointercancel',()=>{panning=false;});
   canvas.addEventListener('wheel',event=>{event.preventDefault();zoom=Math.min(6,Math.max(1,zoom*(event.deltaY<0?1.12:.89)));drawMap();},{passive:false});
   $('#show-grid').addEventListener('change',drawMap);
+  $('#preview-conditions').addEventListener('change',drawMap);
   $('#story-title').addEventListener('change',event=>{story.title=(event.target as HTMLInputElement).value;saveProject();});
   $('#story-id').addEventListener('change',event=>{story.id=(event.target as HTMLInputElement).value;saveProject();});
   $('#story-category').addEventListener('change',event=>{story.category=(event.target as HTMLSelectElement).value as StoryDefinition['category'];saveProject();});
