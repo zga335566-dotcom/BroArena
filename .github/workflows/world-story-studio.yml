@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - feature/story-editor-live
+      - feature/story-library
   pull_request:
     branches:
       - main
+      - feature/story-editor-live
 
 permissions:
   contents: read

@@ -39,12 +39,65 @@ const ctx = canvas.getContext('2d');
 if (!ctx) throw new Error('Canvas 2D недоступен.');
 const images = new Map<string, HTMLImageElement>();
 
-function saveProject(): void {
+const STORY_LIBRARY_PREFIX = 'broarena-world-story-studio:library:v1:';
+interface StoryLibrary { schemaVersion: 1; mapId: string; activeStoryId: string; stories: StoryDefinition[]; }
+function storyLibraryKey(mapId: string): string { return `${STORY_LIBRARY_PREFIX}${mapId}`; }
+function readStoryLibrary(mapId: string): StoryLibrary | null {
+  try {
+    const raw = localStorage.getItem(storyLibraryKey(mapId));
+    if (!raw) return null;
+    const library = JSON.parse(raw) as StoryLibrary;
+    if (library.schemaVersion !== 1 || library.mapId !== mapId || !Array.isArray(library.stories) || !library.stories.length) return null;
+    const stories = library.stories.filter(item => item && item.schemaVersion === 1 && typeof item.id === 'string' && Array.isArray(item.nodes));
+    return stories.length ? { ...library, stories } : null;
+  } catch { return null; }
+}
+function persistStoryLibrary(previousStoryId?: string): void {
+  if (!currentMap) return;
+  const library = readStoryLibrary(currentMap.id) ?? { schemaVersion: 1 as const, mapId: currentMap.id, activeStoryId: story.id, stories: [] };
+  const existing = library.stories.findIndex(item => item.id === story.id || (!!previousStoryId && item.id === previousStoryId));
+  if (existing >= 0) library.stories[existing] = story;
+  else library.stories.push(story);
+  library.activeStoryId = story.id;
+  localStorage.setItem(storyLibraryKey(currentMap.id), JSON.stringify(library));
+  renderStoryLibrarySelect();
+}
+function restoreStoryLibrary(mapId: string): void {
+  const library = readStoryLibrary(mapId);
+  if (library) {
+    const active = library.stories.find(item => item.id === library.activeStoryId) ?? library.stories[0];
+    story = active;
+  } else {
+    story.mapId = mapId;
+    const migrated: StoryLibrary = { schemaVersion: 1, mapId, activeStoryId: story.id, stories: [story] };
+    localStorage.setItem(storyLibraryKey(mapId), JSON.stringify(migrated));
+  }
+  selectedNodeId = story.startNodeId;
+  previewNodeId = null;
+  previewValues = {};
+  renderStoryLibrarySelect();
+}
+function renderStoryLibrarySelect(): void {
+  const select = document.querySelector<HTMLSelectElement>('#story-library-select');
+  if (!select || !currentMap) return;
+  const library = readStoryLibrary(currentMap.id);
+  const stories = library?.stories ?? [story];
+  select.replaceChildren();
+  for (const item of stories) {
+    const option = document.createElement('option');
+    option.value = item.id;
+    option.textContent = `${item.title} · ${item.category === 'main' ? 'Основной сюжет' : 'Дополнительная'}`;
+    select.append(option);
+  }
+  select.value = story.id;
+}
+function saveProject(previousStoryId?: string): void {
   if (!currentMap) return;
   const project: StudioProject = { schemaVersion: 1, mapId: currentMap.id, map: currentMap, story, placementRules: rules, entityDefinitions };
   localStorage.setItem(STORAGE, JSON.stringify(project));
   writeDraft(currentMap);
-  $('#draft-status').textContent = 'Черновик сохранён локально';
+  persistStoryLibrary(previousStoryId);
+  $('#draft-status').textContent = 'Черновик и библиотека историй сохранены локально';
 }
 function loadProjectDraft(mapId: string): boolean {
   try {
@@ -153,6 +206,7 @@ async function openMap(id: string): Promise<void> {
     entityDefinitions = [];
     story = createStory(); story.mapId = id; selectedNodeId = story.startNodeId;
   }
+  restoreStoryLibrary(id);
   syncCharacterEntitiesFromMap();
   selectedObjectId = null;
   $('#object-inspector').hidden = true;
@@ -514,6 +568,7 @@ function renderStory():void {
   ($('#story-title') as HTMLInputElement).value=story.title;
   ($('#story-id') as HTMLInputElement).value=story.id;
   ($('#story-category') as HTMLSelectElement).value=story.category;
+  renderStoryLibrarySelect();
   const list=$('#node-list'),flow=$('#story-flow');list.replaceChildren();flow.replaceChildren();
   const width=Math.max(960,Math.ceil(story.nodes.length/3)*285+40);
   const height=Math.max(570,Math.ceil(story.nodes.length/3)*190+60);
@@ -834,14 +889,76 @@ function bindUi():void {
   $('#show-grid').addEventListener('change',drawMap);
   $('#preview-conditions').addEventListener('change',drawMap);
   $('#story-title').addEventListener('change',event=>{story.title=(event.target as HTMLInputElement).value;saveProject();});
-  $('#story-id').addEventListener('change',event=>{story.id=(event.target as HTMLInputElement).value;saveProject();});
+  $('#story-id').addEventListener('change',event=>{
+    const input=event.target as HTMLInputElement;
+    const previous=story.id;
+    const next=input.value.trim();
+    if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(next) || (readStoryLibrary(currentMap!.id)?.stories.some(item=>item.id===next && item.id!==previous))){
+      input.value=previous;setStatus('ID истории должен быть уникальным и содержать строчные латинские буквы, цифры и дефисы.');return;
+    }
+    story.id=next;saveProject(previous);renderStoryLibrarySelect();
+  });
   $('#story-category').addEventListener('change',event=>{story.category=(event.target as HTMLSelectElement).value as StoryDefinition['category'];saveProject();});
   $('#add-node').addEventListener('click',addNode);
   $('#add-variable').addEventListener('click',addVariable);
   $('#add-entity').addEventListener('click',addEntity);
   $('#sync-map-characters').addEventListener('click',()=>{const count=syncCharacterEntitiesFromMap();renderEntityCatalog();renderProjectValidation();setStatus(count?`Импортировано шаблонов персонажей: ${count}.`:'Новых персонажей для импорта нет.');});
   $('#validate-story').addEventListener('click',validateStoryUi);
-  $('#new-story').addEventListener('click',()=>{if(!confirm('Создать новую историю? Текущий проект останется сохранённым.'))return;story=createStory();story.mapId=currentMap?.id??'';selectedNodeId=story.startNodeId;saveProject();renderStory();});
+  $('#new-story').addEventListener('click',()=>{if(!confirm('Создать новую историю? Текущая история останется в библиотеке.'))return;story=createStory();story.id=`story-${crypto.randomUUID().slice(0,8)}`;story.mapId=currentMap?.id??'';selectedNodeId=story.startNodeId;previewNodeId=null;saveProject();renderStory();});
+  $('#create-story').addEventListener('click',()=>{
+    if(!currentMap)return;
+    const next=createStory();next.id=`story-${crypto.randomUUID().slice(0,8)}`;next.mapId=currentMap.id;
+    story=next;selectedNodeId=story.startNodeId;previewNodeId=null;saveProject();renderStory();setStatus('Новая история добавлена в библиотеку этой локации.');
+  });
+  $('#duplicate-story').addEventListener('click',()=>{
+    if(!currentMap)return;
+    const copy=JSON.parse(JSON.stringify(story)) as StoryDefinition;
+    copy.id=`story-${crypto.randomUUID().slice(0,8)}`;copy.title=`${story.title} (копия)`;copy.version=1;
+    story=copy;selectedNodeId=story.startNodeId;previewNodeId=null;saveProject();renderStory();setStatus('Копия истории создана.');
+  });
+  $('#delete-story').addEventListener('click',()=>{
+    if(!currentMap)return;
+    const library=readStoryLibrary(currentMap.id);
+    const stories=library?.stories??[story];
+    if(stories.length<=1){setStatus('Нельзя удалить последнюю историю локации. Создайте другую историю перед удалением.');return;}
+    if(!confirm(`Удалить историю «${story.title}»? Это действие нельзя отменить.`))return;
+    const remaining=stories.filter(item=>item.id!==story.id);
+    const next=remaining[0];
+    localStorage.setItem(storyLibraryKey(currentMap.id),JSON.stringify({schemaVersion:1,mapId:currentMap.id,activeStoryId:next.id,stories:remaining}));
+    story=next;selectedNodeId=story.startNodeId;previewNodeId=null;saveProject();renderStory();setStatus('История удалена из локальной библиотеки.');
+  });
+  $('#story-library-select').addEventListener('change',event=>{
+    const id=(event.target as HTMLSelectElement).value;
+    const selected=readStoryLibrary(currentMap!.id)?.stories.find(item=>item.id===id);
+    if(!selected)return;
+    story=selected;selectedNodeId=story.startNodeId;previewNodeId=null;previewValues={};saveProject();renderStory();
+  });
+  $('#export-story').addEventListener('click',()=>{
+    const blob=new Blob([JSON.stringify(story,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=`${story.id}.story.json`;link.click();URL.revokeObjectURL(url);
+    setStatus('История экспортирована в отдельный JSON-файл.');
+  });
+  $('#import-story').addEventListener('click',()=>($('#import-story-file') as HTMLInputElement).click());
+  $('#import-story-file').addEventListener('change',event=>{
+    const input=event.target as HTMLInputElement;const file=input.files?.[0];if(!file||!currentMap)return;
+    const reader=new FileReader();
+    reader.onload=()=>{
+      try{
+        const imported=JSON.parse(String(reader.result)) as StoryDefinition;
+        const errors=validateStory(imported);
+        if(imported.schemaVersion!==1||!Array.isArray(imported.nodes)||errors.length)throw new Error(errors[0]??'Неподдерживаемая версия истории.');
+        const library=readStoryLibrary(currentMap!.id);
+        const baseId=/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(imported.id)?imported.id:`story-${crypto.randomUUID().slice(0,8)}`;
+        let id=baseId,suffix=2;
+        while(library?.stories.some(item=>item.id===id)){id=`${baseId}-${suffix++}`;}
+        imported.id=id;imported.mapId=currentMap!.id;imported.version=Math.max(1,imported.version||1);
+        story=imported;selectedNodeId=story.startNodeId;previewNodeId=null;saveProject();renderStory();setStatus('История импортирована и добавлена в библиотеку.');
+      }catch(error){setStatus(error instanceof Error?`Импорт отклонён: ${error.message}`:'Не удалось импортировать историю.');}
+      input.value='';
+    };
+    reader.onerror=()=>{setStatus('Не удалось прочитать файл истории.');input.value='';};
+    reader.readAsText(file);
+  });
   $('#export-project').addEventListener('click',exportProject);
 }
 void boot().catch(error=>setStatus(error instanceof Error?error.message:'Не удалось открыть редактор.'));
