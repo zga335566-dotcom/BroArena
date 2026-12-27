@@ -33,7 +33,7 @@ export function bindGlobalTree(panel:HTMLElement,close:()=>void){
     <header><div><small>РАЗВИТИЕ ПЕРСОНАЖА</small><h2>Древо навыков</h2></div>
       <div id="skill-points"></div><button class="tree-close" aria-label="Закрыть">×</button>
     </header>
-    <div class="atlas" id="skill-board">
+    <div class="tree-space"><div class="atlas" id="skill-board">
       <svg viewBox="0 0 720 544" aria-hidden="true">
         <g fill="none" stroke="#907244" opacity=".28">
           <circle cx="360" cy="300" r="211"/><circle cx="360" cy="300" r="205" stroke-dasharray="1 7" stroke-width="5"/>
@@ -44,7 +44,7 @@ export function bindGlobalTree(panel:HTMLElement,close:()=>void){
       </svg>
       ${nodes.map(n=>`<button class="talent ${color(ordered.indexOf(n.id))} ${n.type}" data-skill="${n.id}" aria-label="${n.name}" style="left:${n.position.x/7.2}%;top:${n.position.y/5.44}%;--glyph:url('/assets/skills/${n.id}.svg')"><i></i></button>`).join('')}
       <b class="violet">Разум</b><b class="blue">Защита</b><b class="ruby">Бой</b><b class="jade">Ремесло</b>
-    </div>
+    </div></div>
     <footer><span role="status" id="skill-status"></span><button class="respec">Сброс узлов</button></footer>`;
   const status=panel.querySelector<HTMLElement>('#skill-status')!;
   const points=panel.querySelector<HTMLElement>('#skill-points')!;

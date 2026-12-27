@@ -1,7 +1,7 @@
 .skill-tree.constellation{
- width:min(790px,100vw);padding:16px 22px;display:flex;flex-direction:column;justify-content:center;
- background:radial-gradient(ellipse at 45% 45%,#2c2620 0%,#171615 51%,#110f0efc 90%);
- box-shadow:inset -3px 0 #463723,inset -5px 0 #15120e;z-index:6;touch-action:pan-y;
+ position:fixed;inset:0;width:100%;height:100dvh;padding:16px clamp(16px,4vw,88px);
+ display:flex;flex-direction:column;border:0;z-index:7;touch-action:pan-y;
+ background:radial-gradient(ellipse at center,#30271e 0%,#171615 57%,#110f0e 95%);
 }
 .constellation header,.constellation footer{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-shrink:0}
 .constellation header{border-bottom:1px solid #53432c;padding-bottom:14px;margin:0}
@@ -10,7 +10,8 @@
 .constellation #skill-points{margin-left:auto;color:#ffdb88;font-size:14px;white-space:pre-wrap}
 .tree-close,.respec{background:#2b231a;border:1px solid #795c34;color:#f4d8a2;padding:8px 14px;cursor:pointer;font:inherit}
 .tree-close{font-size:22px;line-height:18px;padding:7px 10px}
-.atlas{position:relative;width:min(100%,calc((100dvh - 172px)*1.3235));min-width:min(100%,420px);aspect-ratio:720/544;flex:none;margin:12px auto;container-type:inline-size}
+.tree-space{container-type:size;flex:1;min-height:0;display:grid;place-items:center;margin:10px 0}
+.atlas{position:relative;width:min(100cqw,calc(100cqh * 720 / 544));aspect-ratio:720/544;container-type:inline-size}
 .atlas svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .atlas line{stroke:#735d43;stroke-width:2.5}
 .atlas line.lit{stroke:#ffd379;filter:drop-shadow(0 0 4px #f59834)}
@@ -30,4 +31,11 @@
 .constellation footer{border-top:1px solid #53432c;padding-top:12px;font-size:13px;color:#dcc9ad;min-height:54px}
 .respec{white-space:nowrap}
 .refunding .respec,.tree-close:hover,.respec:hover{background:#67401f}
-@media(max-width:650px),(max-height:540px){.skill-tree.constellation{padding:12px;justify-content:flex-start}.constellation h2{font-size:18px}.constellation #skill-points,.constellation footer{font-size:12px}.constellation small{display:none}.atlas{width:100%}}
+@media(max-width:650px),(max-height:540px){
+ .skill-tree.constellation{padding:8px}
+ .constellation h2{font-size:18px}.constellation #skill-points,.constellation footer{font-size:12px}.constellation small{display:none}
+ .constellation header{padding-bottom:6px}.constellation footer{min-height:38px;padding-top:6px}
+ .tree-space{margin:4px 0}
+ .talent{box-shadow:0 0 0 1px #544634}
+ .talent.available,.talent.unlocked{box-shadow:0 0 0 1px var(--tone)}
+}
