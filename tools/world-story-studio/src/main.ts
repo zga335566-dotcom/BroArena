@@ -6,7 +6,8 @@ import {
   floorKey, forestFloorKey, isForestMap, isWall, wallKey,
   type LocationMap, type MapObject,
 } from '../../../src/game/maps';
-import { createStory, validateStory, type StoryDefinition, type StoryNode, type StoryNodeType } from './model';
+import { createStory, validateStory, type StoryDefinition, type StoryNode, type StoryNodeType, type StoryVariable, type StoryValueType, type StateScope } from './model';
+import { parseCondition, evaluateCondition } from './conditions';
 
 type Mode = 'world' | 'story';
 type Tool = 'select' | 'place' | 'erase';
@@ -194,7 +195,7 @@ function setMode(next:Mode):void {
   $('#object-inspector').hidden=next!=='world'||!selectedObjectId;
   $('#workspace-title').textContent=next==='world'?'Редактор мира':'Редактор историй';
   document.querySelectorAll('[data-mode]').forEach(node=>node.classList.toggle('active',(node as HTMLElement).dataset.mode===next));
-  if(next==='story')renderStory();
+  if(next==='story'){renderVariables();renderStory();}
 }
 function graphNodePosition(node: StoryNode, index: number): {x:number;y:number} {
   if (!node.position) node.position = { x: 36 + (index % 3) * 285, y: 36 + Math.floor(index / 3) * 190 };
@@ -227,7 +228,63 @@ function renderGraphEdges(svg: SVGSVGElement): void {
     }
   }
 }
+function renderVariables():void {
+  if(!story.variables)story.variables=[];
+  const host=$('#variable-list');host.replaceChildren();
+  for(const variable of story.variables){
+    const row=document.createElement('div');row.className='variable-row';
+    const name=document.createElement('input');name.value=variable.id;name.title='Стабильный ID переменной';
+    name.addEventListener('change',()=>{
+      const next=name.value.trim();
+      if(!/^[a-z][a-z0-9_]{0,63}$/.test(next)||story.variables!.some(item=>item!==variable&&item.id===next)){name.value=variable.id;return;}
+      const previous=variable.id;variable.id=next;
+      for(const node of story.nodes)for(const edge of node.transitions)if(edge.condition){edge.condition=edge.condition.replace(new RegExp('^'+previous.replace(/[.*+?^${}()|[\]\\]/g,'\\function renderStory():void {')+'\\b'),next);}
+      for(const rule of rules)for(const key of ['visibleWhen','spawnWhen','interactionWhen','variantWhen'] as const)rule[key]=rule[key].replace(new RegExp('^'+previous+'\\b'),next);
+      saveProject();renderVariables();
+    });
+    const label=document.createElement('input');label.value=variable.label;label.placeholder='Название переменной';
+    label.addEventListener('change',()=>{variable.label=label.value;saveProject();});
+    const type=document.createElement('select');
+    for(const value of ['boolean','number','string'] as StoryValueType[]){const option=document.createElement('option');option.value=value;option.textContent=value;type.append(option);}
+    type.value=variable.type;type.addEventListener('change',()=>{variable.type=type.value as StoryValueType;variable.defaultValue=variable.type==='boolean'?false:variable.type==='number'?0:'';saveProject();renderVariables();});
+    const scope=document.createElement('select');
+    const scopes:[StateScope,string][]=[['character','Персонаж'],['party_instance','Экземпляр группы'],['world','Мир']];
+    for(const [value,text] of scopes){const option=document.createElement('option');option.value=value;option.textContent=text;scope.append(option);}
+    scope.value=variable.scope;scope.addEventListener('change',()=>{variable.scope=scope.value as StateScope;saveProject();});
+    const defaultInput=document.createElement('input');defaultInput.value=String(variable.defaultValue);defaultInput.placeholder='Начальное значение';
+    defaultInput.addEventListener('change',()=>{
+      if(variable.type==='boolean')variable.defaultValue=defaultInput.value==='true';
+      else if(variable.type==='number'){const parsed=Number(defaultInput.value);if(!Number.isFinite(parsed)){defaultInput.value=String(variable.defaultValue);return;}variable.defaultValue=parsed;}
+      else variable.defaultValue=defaultInput.value;
+      saveProject();
+    });
+    const remove=document.createElement('button');remove.textContent='×';remove.title='Удалить переменную';
+    remove.addEventListener('click',()=>{story.variables=story.variables!.filter(item=>item!==variable);saveProject();renderVariables();});
+    row.append(name,label,type,scope,defaultInput,remove);host.append(row);
+  }
+}
+function addVariable():void {
+  if(!story.variables)story.variables=[];
+  let index=story.variables.length+1;
+  let id=`story_flag_${index}`;
+  while(story.variables.some(item=>item.id===id)){index++;id=`story_flag_${index}`;}
+  const variable:StoryVariable={id,label:'Новая переменная',type:'boolean',scope:'character',defaultValue:false};
+  story.variables.push(variable);saveProject();renderVariables();
+}
+function conditionField(labelText:string,value:string,onChange:(value:string)=>void):HTMLElement {
+  const label=document.createElement('label');label.textContent=labelText;
+  const input=document.createElement('input');input.value=value;
+  input.placeholder='Например: shepherd_helped == true';
+  input.addEventListener('change',()=>{onChange(input.value.trim());saveProject();});
+  label.append(input);
+  const hint=document.createElement('small');hint.className='condition-hint';
+  const parsed=parseCondition(value,story.variables??[]);
+  hint.textContent=parsed.error??(value?'Условие распознано':'Пустое условие — ограничений нет');
+  hint.classList.toggle('invalid',!!parsed.error);label.append(hint);
+  return label;
+}
 function renderStory():void {
+  if(!story.variables)story.variables=[];
   ($('#story-title') as HTMLInputElement).value=story.title;
   ($('#story-id') as HTMLInputElement).value=story.id;
   ($('#story-category') as HTMLSelectElement).value=story.category;
@@ -282,6 +339,7 @@ function renderStory():void {
     item.addEventListener('click',()=>{selectedNodeId=node.id;renderStory();});list.append(item);
   });
   renderGraphEdges(svg);
+  renderVariables();
   renderNodeInspector();
 }
 function renderNodeInspector():void {
@@ -305,11 +363,15 @@ function renderNodeInspector():void {
     for(const edge of node.transitions){
       const row=document.createElement('div');row.className='transition-row';
       const label=document.createElement('input');label.value=edge.label;label.placeholder='Название выбора';
+      const condition=document.createElement('input');condition.value=edge.condition??'';condition.placeholder='Условие: flag == true';
+      condition.title='Переход разрешён, только если условие истинно';
+      condition.addEventListener('change',()=>{edge.condition=condition.value.trim()||undefined;saveProject();});
+
       label.addEventListener('change',()=>{edge.label=label.value;saveProject();});
       const target=document.createElement('select');
       for(const candidate of story.nodes){const option=document.createElement('option');option.value=candidate.id;option.textContent=candidate.title;target.append(option);}
       target.value=edge.target;target.addEventListener('change',()=>{edge.target=target.value;saveProject();});
-      row.append(label,target);host.append(row);
+      row.append(label,target,condition);host.append(row);
     }
     const add=document.createElement('button');add.textContent='Добавить переход';
     add.addEventListener('click',()=>{const target=story.nodes.find(item=>item.id!==node.id);if(!target)return;node.transitions.push({id:`edge-${crypto.randomUUID()}`,label:'Новый выбор',target:target.id});saveProject();renderStory();});host.append(add);
@@ -327,6 +389,10 @@ function renderNodeInspector():void {
       if(current.text){const paragraph=document.createElement('p');paragraph.textContent=current.text;previewSection.append(paragraph);}
       if(current.type==='end'){const finished=document.createElement('p');finished.textContent='Конец тестового прохождения.';previewSection.append(finished);}
       for(const transition of current.transitions){
+        const parsed=parseCondition(transition.condition??'',story.variables??[]);
+        const values=Object.fromEntries((story.variables??[]).map(variable=>[variable.id,variable.defaultValue]));
+        if(parsed.expression&&!evaluateCondition(parsed.expression,values))continue;
+        if(parsed.error)continue;
         const choice=document.createElement('button');choice.className='preview-choice';choice.textContent=transition.label||'Продолжить';
         choice.addEventListener('click',()=>{previewNodeId=transition.target;renderNodeInspector();});
         previewSection.append(choice);
@@ -334,7 +400,11 @@ function renderNodeInspector():void {
     }
   }
   host.append(previewSection);
-  const remove=document.createElement('button');remove.className='danger';remove.textContent='Удалить узел';remove.disabled=node.type==='start';
+  for(const edge of node.transitions){
+    const parsed=parseCondition(edge.condition??'',story.variables??[]);
+    if(parsed.error){const warning=document.createElement('p');warning.className='condition-error';warning.textContent=`Переход «${edge.label}»: ${parsed.error}`;host.append(warning);}
+  }
+    const remove=document.createElement('button');remove.className='danger';remove.textContent='Удалить узел';remove.disabled=node.type==='start';
   remove.addEventListener('click',()=>{story.nodes=story.nodes.filter(item=>item.id!==node.id);for(const item of story.nodes)item.transitions=item.transitions.filter(edge=>edge.target!==node.id);selectedNodeId=story.startNodeId;saveProject();renderStory();});host.append(remove);
 }
 function addNode():void {
@@ -390,6 +460,7 @@ function bindUi():void {
   $('#story-id').addEventListener('change',event=>{story.id=(event.target as HTMLInputElement).value;saveProject();});
   $('#story-category').addEventListener('change',event=>{story.category=(event.target as HTMLSelectElement).value as StoryDefinition['category'];saveProject();});
   $('#add-node').addEventListener('click',addNode);
+  $('#add-variable').addEventListener('click',addVariable);
   $('#validate-story').addEventListener('click',validateStoryUi);
   $('#new-story').addEventListener('click',()=>{if(!confirm('Создать новую историю? Текущий проект останется сохранённым.'))return;story=createStory();story.mapId=currentMap?.id??'';selectedNodeId=story.startNodeId;saveProject();renderStory();});
   $('#export-project').addEventListener('click',exportProject);
