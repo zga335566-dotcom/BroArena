@@ -105,7 +105,7 @@ function syncCharacterEntitiesFromMap():number {
       entity.visual=propType;
       entity.kind=propType==='player'?'player':'monster';
       entity.behavior=propType==='player'?'idle':'hostile';
-      if(entity.kind!=='npc')delete entity.npcProfile;
+      delete entity.npcProfile;
       entityDefinitions.push(entity);
       created++;
     }
