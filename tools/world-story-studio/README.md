@@ -76,3 +76,11 @@ A map object's inspector can link that placement to an entity definition with th
 Compatibility: older local drafts without an entity catalog are loaded with an empty catalog. Existing `LocationMap` and `MapObject` runtime schemas remain unchanged.
 
 Important boundary: this is an authoring/catalog contract only. Behavior profiles are metadata, not live AI implementation. Entity definitions are not yet consumed by the Go server or Phaser runtime. The next integration stage must add a versioned content schema, independent Go-side validation, runtime spawn/behavior resolution, and migration strategy before any live-game effect.
+
+## Direct entity placement
+
+Entity catalog cards now have a **Place on map** action. Choosing it switches the editor to the world workspace, selects the entity's visual archetype and placement tool, and arms a one-shot entity binding. The next map click creates a normal map object plus a placement rule linked to the entity's stable ID. The binding is cleared after placement or when the author switches away from the placement tool, preventing accidental reuse on later objects.
+
+The object inspector also allows choosing an existing entity definition with a matching visual archetype. Condition edits now persist immediately to the project draft.
+
+The placement remains an editor-side authoring association. It does not yet cause the live Phaser client or Go server to spawn an entity from the catalog. The map object format is intentionally unchanged for compatibility.
