@@ -1453,3 +1453,6 @@ body,
  .hotbar-slot .slot-art { font-size:16px; }
  .utility-button small { font-size:8px; }
 }
+
+/* Keep the top HUD row visually transparent; its children own their frames. */
+.hud-topline { padding:0; border:0; background:transparent; }
