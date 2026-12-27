@@ -1455,4 +1455,4 @@ body,
 }
 
 /* Keep the top HUD row visually transparent; its children own their frames. */
-.hud-topline { padding:0; border:0; background:transparent; }
+.hud > .hud-topline { padding:0; border:0; background:transparent; }
