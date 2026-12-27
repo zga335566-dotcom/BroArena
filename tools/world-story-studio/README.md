@@ -61,3 +61,18 @@ Variable scope is authoring metadata at this stage. Character, party-instance, a
 ## Build automation
 
 A GitHub Actions workflow now runs `npm ci` and `npm run build` for pushes to `feature/story-editor-live` and pull requests targeting `main`. The workflow has been added, but no run result has been observed yet; a green build must not be assumed until GitHub Actions reports it.
+
+## Reusable Entity Catalog (authoring prototype)
+
+The World workspace now includes a reusable entity catalog. An entity definition has:
+- a stable authoring ID and display name;
+- a category: NPC, monster, interactable, container, or decoration;
+- a visual archetype selected from the existing game prop catalog;
+- an authoring behavior profile: idle, patrol, guard, hostile, vendor, questgiver, or passive;
+- a description and tags for content organization.
+
+A map object's inspector can link that placement to an entity definition with the same visual archetype. Renaming an entity updates its placement references. Deleting a referenced entity requires confirmation and clears those references. Project validation checks duplicate/invalid IDs, missing entity references, and visual-archetype mismatches. Entity definitions and links are included in the exported studio bundle and local project draft.
+
+Compatibility: older local drafts without an entity catalog are loaded with an empty catalog. Existing `LocationMap` and `MapObject` runtime schemas remain unchanged.
+
+Important boundary: this is an authoring/catalog contract only. Behavior profiles are metadata, not live AI implementation. Entity definitions are not yet consumed by the Go server or Phaser runtime. The next integration stage must add a versioned content schema, independent Go-side validation, runtime spawn/behavior resolution, and migration strategy before any live-game effect.
